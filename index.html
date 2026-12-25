@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Misión Secreta - Nochevieja</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- CABECERA -->
+    <header>
+      <h1>🤫 Misión Secreta</h1>
+      <button id="btn-admin-toggle" class="icon-btn" title="Panel Admin">⚙️</button>
+    </header>
+
+    <!-- AVISO PARA IPHONE (Solo sale si están en Safari sin añadir a inicio) -->
+    <div id="ios-banner" class="card warning hidden">
+      <h3>📲 Importante (iPhone)</h3>
+      <p>Para recibir alertas con la pantalla bloqueada:</p>
+      <ol>
+        <li>Pulsa el botón <strong>Compartir</strong> (abajo en Safari).</li>
+        <li>Elige <strong>"Añadir a pantalla de inicio"</strong>.</li>
+        <li>Ábrela desde el nuevo icono y entra aquí.</li>
+      </ol>
+    </div>
+
+    <!-- PANTALLA 1: REGISTRO -->
+    <section id="view-login" class="card">
+      <h2>¿Quién eres?</h2>
+      <p class="subtitle">Pon tu nombre para unirte a la cena.</p>
+      <input type="text" id="input-nombre" placeholder="Ej. Tío Pepe" maxlength="20">
+      <button id="btn-entrar" class="btn-primary">Entrar a la partida</button>
+    </section>
+
+    <!-- PANTALLA 2: JUEGO PRINCIPAL -->
+    <section id="view-game" class="hidden">
+      <!-- Estado de notificaciones -->
+      <div id="notif-card" class="card info-card">
+        <span id="notif-status">🔔 Alertas desactivadas</span>
+        <button id="btn-activar-notif" class="btn-small">Activar</button>
+      </div>
+
+      <!-- ALERTA DE RETO ACTIVO (Cuando te han puteado) -->
+      <div id="reto-recibido-card" class="card danger hidden">
+        <div class="reto-header">
+          <span>🚨 ¡TE HAN PUTEADO!</span>
+          <span id="reto-timer" class="timer">05:00</span>
+        </div>
+        <p id="reto-texto" class="reto-desc">Cargando reto...</p>
+        <div class="reto-actions">
+          <button id="btn-reto-cumplido" class="btn-success">✅ Cumplido</button>
+          <button id="btn-reto-fallado" class="btn-danger-outline">❌ Me rindo</button>
+        </div>
+      </div>
+
+      <!-- TU MISIÓN SECRETA -->
+      <div class="card mission-card">
+        <div class="card-label">TU MISIÓN SECRETA</div>
+        <p id="mi-mision" class="mission-text">Esperando a que empiece la partida...</p>
+        <div class="stats-row">
+          <span>Puntos: <strong id="mis-puntos">0</strong></span>
+          <span>Fichas putada: <strong id="mis-fichas">2</strong> 💣</span>
+        </div>
+      </div>
+
+      <!-- MANDAR UNA PUTADA -->
+      <div class="card">
+        <h3>💣 Putear a alguien</h3>
+        <p class="subtitle">Mándale un reto de 5 minutos en secreto.</p>
+        <select id="select-victima">
+          <option value="">Elige víctima...</option>
+        </select>
+        <select id="select-reto">
+          <option value="">Elige el reto...</option>
+        </select>
+        <button id="btn-enviar-putada" class="btn-danger">Enviar Putada</button>
+      </div>
+    </section>
+
+    <!-- PANTALLA 3: PANEL ADMIN (Oculto con PIN) -->
+    <section id="view-admin" class="card hidden">
+      <h3>🛠️ Panel de Control</h3>
+      <p class="subtitle">Solo para el organizador.</p>
+      <button id="btn-admin-repartir" class="btn-primary">🎲 Repartir Misiones</button>
+      <button id="btn-admin-reset" class="btn-danger-outline" style="margin-top: 10px;">🔄 Reiniciar Partida</button>
+      <button id="btn-admin-cerrar" class="btn-small" style="margin-top: 15px;">Volver al juego</button>
+    </section>
+  </div>
+
+  <!-- Firebase SDKs (Compat v10 para que funcione directo en GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
