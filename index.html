@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Misión Secreta - Nochevieja</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0f172a">
@@ -33,7 +33,7 @@
     <!-- PANTALLA 1: REGISTRO / ELEGIR USUARIO -->
     <section id="view-login" class="card">
       <h2>¿Quién eres?</h2>
-      <p class="subtitle">Elige tu usuario o crea uno nuevo.</p>
+      <p class="subtitle">Toca tu nombre y pon tu clave, o crea un usuario nuevo.</p>
 
       <!-- Lista de usuarios ya creados -->
       <div id="lista-usuarios-login" class="user-list"></div>
@@ -41,7 +41,8 @@
       <hr class="divider">
 
       <p class="subtitle" style="margin-bottom: 8px;">O añade un usuario nuevo:</p>
-      <input type="text" id="input-nombre" placeholder="Ej. Tío Pepe" maxlength="20">
+      <input type="text" id="input-nombre" placeholder="Tu nombre (ej. Tío Pepe)" maxlength="20">
+      <input type="password" id="input-password" placeholder="Elige una contraseña o PIN" maxlength="20">
       <button id="btn-entrar" class="btn-primary">Crear y entrar</button>
     </section>
 

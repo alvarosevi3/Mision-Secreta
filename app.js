@@ -62,19 +62,16 @@ LISTA_RETOS.forEach(reto => {
 
 // === LISTADO DE USUARIOS EN TIEMPO REAL (LOGIN, VÍCTIMAS Y ADMIN) ===
 db.collection("jugadores").onSnapshot(snapshot => {
-  // 1. Lista en pantalla de Login
   const listaLogin = document.getElementById("lista-usuarios-login");
   listaLogin.innerHTML = "";
   if (snapshot.empty) {
     listaLogin.innerHTML = '<p class="subtitle">Aún no hay usuarios creados.</p>';
   }
 
-  // 2. Desplegable de víctimas
   const selectVictima = document.getElementById("select-victima");
   const seleccionActual = selectVictima.value;
   selectVictima.innerHTML = '<option value="">Elige víctima...</option>';
 
-  // 3. Lista del panel Admin
   const adminLista = document.getElementById("admin-lista-usuarios");
   adminLista.innerHTML = "";
 
@@ -82,11 +79,23 @@ db.collection("jugadores").onSnapshot(snapshot => {
     const data = doc.data();
     const id = doc.id;
 
-    // Botón para entrar con usuario existente
+    // Botón para entrar con usuario existente (PIDE CONTRASEÑA)
     const btn = document.createElement("button");
     btn.className = "user-btn";
-    btn.innerHTML = `<span>${data.nombre}</span><span>Entrar →</span>`;
-    btn.addEventListener("click", () => seleccionarUsuario(id));
+    btn.innerHTML = `<span>${data.nombre}</span><span>🔒 Entrar</span>`;
+    btn.addEventListener("click", () => {
+      if (!data.password) {
+        // Por si queda algún usuario antiguo sin contraseña creada
+        return seleccionarUsuario(id);
+      }
+      const intento = prompt(`Introduce la contraseña de ${data.nombre}:`);
+      if (intento === null) return;
+      if (intento === data.password) {
+        seleccionarUsuario(id);
+      } else {
+        alert("❌ Contraseña incorrecta. ¡No cotillees!");
+      }
+    });
     listaLogin.appendChild(btn);
 
     // Opción en desplegable de víctimas (excepto yo mismo)
@@ -116,6 +125,35 @@ db.collection("jugadores").onSnapshot(snapshot => {
   });
 
   selectVictima.value = seleccionActual;
+});
+
+// === ENTRAR / CREAR USUARIO NUEVO CON CONTRASEÑA ===
+document.getElementById("btn-entrar").addEventListener("click", async () => {
+  const nombre = document.getElementById("input-nombre").value.trim();
+  const password = document.getElementById("input-password").value.trim();
+  if (!nombre) return alert("Escribe tu nombre primero.");
+  if (!password) return alert("Elige una contraseña o PIN para que nadie cotillee tu misión.");
+
+  const id = nombre.toLowerCase().replace(/[^a-z0-9]/g, "_");
+  const docRef = db.collection("jugadores").doc(id);
+  const existente = await docRef.get();
+
+  if (existente.exists) {
+    return alert("Ese nombre ya existe. Toca tu nombre en la lista de arriba y pon tu contraseña.");
+  }
+
+  await docRef.set({
+    nombre,
+    password,
+    misionSecreta: "Esperando a que el admin reparta misiones...",
+    fichasPutada: 2,
+    puntos: 0,
+    fcmToken: ""
+  });
+
+  document.getElementById("input-nombre").value = "";
+  document.getElementById("input-password").value = "";
+  seleccionarUsuario(id);
 });
 
 // === ENTRAR / CREAR USUARIO ===
