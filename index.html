@@ -1,4 +1,36 @@
-<!-- PANTALLA 1: REGISTRO / ELEGIR USUARIO -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Misión Secreta - Nochevieja</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- CABECERA -->
+    <header>
+      <h1>🤫 Misión Secreta</h1>
+      <button id="btn-admin-toggle" class="icon-btn" title="Panel Admin">⚙️</button>
+    </header>
+
+    <!-- AVISO PARA IPHONE (Solo sale si están en Safari sin añadir a inicio) -->
+    <div id="ios-banner" class="card warning hidden">
+      <h3>📲 Importante (iPhone)</h3>
+      <p>Para recibir alertas con la pantalla bloqueada:</p>
+      <ol>
+        <li>Pulsa el botón <strong>Compartir</strong> (abajo en Safari).</li>
+        <li>Elige <strong>"Añadir a pantalla de inicio"</strong>.</li>
+        <li>Ábrela desde el nuevo icono y entra aquí.</li>
+      </ol>
+    </div>
+
+    <!-- PANTALLA 1: REGISTRO / ELEGIR USUARIO -->
     <section id="view-login" class="card">
       <h2>¿Quién eres?</h2>
       <p class="subtitle">Elige tu usuario o crea uno nuevo.</p>
@@ -77,3 +109,12 @@
 
       <button id="btn-admin-cerrar" class="btn-small" style="margin-top: 15px; width: 100%;">Volver</button>
     </section>
+  </div>
+
+  <!-- Firebase SDKs (Compat v10 para que funcione directo en GitHub Pages) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

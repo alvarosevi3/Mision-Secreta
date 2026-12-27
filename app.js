@@ -1,13 +1,13 @@
 // === CONFIGURACIÓN ===
 const firebaseConfig = {
-  apiKey: "TU_API_KEY",
-  authDomain: "TU_PROYECTO.firebaseapp.com",
-  projectId: "TU_PROYECTO",
-  storageBucket: "TU_PROYECTO.appspot.com",
-  messagingSenderId: "TU_SENDER_ID",
-  appId: "TU_APP_ID"
+  apiKey: "AIzaSyDwR3dTNo4Jo6kJyWHJ0HNJp7xmKp9xGv8",
+  authDomain: "mision-nochevieja.firebaseapp.com",
+  projectId: "mision-nochevieja",
+  storageBucket: "mision-nochevieja.firebasestorage.app",
+  messagingSenderId: "617234128618",
+  appId: "1:617234128618:web:f91649e87bebca48370193"
 };
-const VAPID_KEY = "TU_CLAVE_VAPID";
+const VAPID_KEY = "BO2s2DRmYG_FO1WxbEPh6yDRwSICznpYVEpfQWbfVeJ7uyZ4JAqcPfteY9WV8xT5gd4GmbqTuSOEh8FxReqOtB8";
 const PIN_ADMIN = "2026";
 const PUSH_ENDPOINT_URL = "https://push-server-hlm5.onrender.com/send-push";
 
