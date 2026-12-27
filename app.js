@@ -10,8 +10,7 @@ const firebaseConfig = {
 const VAPID_KEY = "BO2s2DRmYG_FO1WxbEPh6yDRwSICznpYVEpfQWbfVeJ7uyZ4JAqcPfteY9WV8xT5gd4GmbqTuSOEh8FxReqOtB8";
 const PIN_ADMIN = "2026";
 // La URL donde enviaremos la orden de notificación Push (la configuramos en el siguiente paso)
-const PUSH_ENDPOINT_URL = ""; 
-
+const PUSH_ENDPOINT_URL = "https://push-server-hlm5.onrender.com/send-push";
 // === MISIONES Y RETOS (Edítalos a tu gusto) ===
 const LISTA_MISIONES = [
   "Habla de extraterrestres al menos 3 veces durante la cena sin que sospechen.",
