@@ -115,8 +115,20 @@ db.collection("jugadores").onSnapshot(snapshot => {
     btnDel.className = "btn-delete-user";
     btnDel.textContent = "🗑️ Borrar";
     btnDel.addEventListener("click", async () => {
-      if (!confirm(`¿Seguro que quieres borrar a "${data.nombre}"?`)) return;
+      if (!confirm(`¿Seguro que quieres borrar a "${data.nombre}" y todos sus retos?`)) return;
+
+      // 1. Borrar el usuario de la colección "jugadores"
       await db.collection("jugadores").doc(id).delete();
+
+      // 2. Borrar los retos donde era la víctima ("para") o el emisor ("de")
+      const retosPara = await db.collection("retos_activos").where("para", "==", id).get();
+      const retosDe = await db.collection("retos_activos").where("de", "==", id).get();
+
+      const borrados = [];
+      retosPara.forEach(r => borrados.push(r.ref.delete()));
+      retosDe.forEach(r => borrados.push(r.ref.delete()));
+      await Promise.all(borrados);
+
       if (jugadorId === id) cerrarSesionLocal();
     });
     row.appendChild(info);
