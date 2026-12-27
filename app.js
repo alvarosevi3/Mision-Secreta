@@ -26,8 +26,46 @@ const LISTA_RETOS = [
   "Cambia de silla con la persona de al lado sin explicar por qué.",
   "Levanta la mano y pide permiso para ir al baño en voz alta.",
   "Haz un cumplido exagerado sobre los zapatos o el pelo de alguien.",
-  "Habla susurrando durante los próximos 3 minutos."
+  "Habla susurrando durante los próximos 3 minutos.",
+  "Pide agua llamando al resto por 'usted' durante 5 minutos.",
+  "Imita el acento de otra ciudad o país durante 2 minutos sin avisar.",
+  "Di 'por el poder de la navidad' justo antes de dar tu próximo bocado.",
+  "Haz un brindis súper serio por un objeto random de la mesa (ej. el salero).",
+  "Durante 3 minutos, solo puedes responder preguntas con otra pregunta.",
+  "Levántate, da una vuelta completa a la mesa y siéntate como si nada.",
+  "Canta el 'Feliz Navidad' en voz baja mirando fijamente a alguien.",
+  "Usa la servilleta en la cabeza o como pajarita durante 2 minutos.",
+  "Empieza una frase diciendo 'Como decía mi maestro de kung-fu...'.",
+  "Da un discurso motivacional de 20 segundos sobre las uvas.",
+  "Bebe tu próximo trago con el dedo meñique exageradamente levantado.",
+  "Aplaude con entusiasmo justo después de que alguien termine una frase normal.",
+  "Pide la comida usando solo gestos durante 2 minutos.",
+  "Di el nombre de un famoso muy random en medio de la conversación.",
+  "Hazte el sorprendido cuando alguien diga un número.",
+  "Cambiale el nombre a alguien de la mesa por error a propósito dos veces.",
+  "Mira el techo durante 20 segundos seguidos en silencio.",
+  "Di 'interesante...' frotándote la barbilla tras el próximo comentario serio.",
+  "Haz un pequeño baile sentado en la silla durante 10 segundos."
 ];
+
+function actualizarDesplegableRetos(retosDelJugador) {
+  const selectReto = document.getElementById("select-reto");
+  const seleccionActual = selectReto.value;
+  selectReto.innerHTML = '<option value="">Elige el reto...</option>';
+
+  const lista = Array.isArray(retosDelJugador) && retosDelJugador.length > 0
+    ? retosDelJugador
+    : [];
+
+  lista.forEach(reto => {
+    const opt = document.createElement("option");
+    opt.value = reto;
+    opt.textContent = reto;
+    selectReto.appendChild(opt);
+  });
+
+  selectReto.value = seleccionActual;
+}
 
 // === INICIALIZACIÓN ===
 firebase.initializeApp(firebaseConfig);
@@ -240,6 +278,7 @@ function iniciarVistaJuego() {
     document.getElementById("mi-mision").textContent = data.misionSecreta;
     document.getElementById("mis-puntos").textContent = data.puntos ?? 0;
     document.getElementById("mis-fichas").textContent = data.fichasPutada ?? 0;
+    actualizarDesplegableRetos(data.retosDisponibles);
 
     if (data.fcmToken) {
       document.getElementById("notif-status").textContent = "✅ Alertas activadas";
@@ -360,13 +399,24 @@ document.getElementById("btn-admin-cerrar").addEventListener("click", () => {
 
 document.getElementById("btn-admin-repartir").addEventListener("click", async () => {
   const snap = await db.collection("jugadores").get();
-  const baraja = [...LISTA_MISIONES].sort(() => Math.random() - 0.5);
+  const barajaMisiones = [...LISTA_MISIONES].sort(() => Math.random() - 0.5);
+  let barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
+
   let i = 0;
   for (const doc of snap.docs) {
-    await doc.ref.update({ misionSecreta: baraja[i % baraja.length] });
+    // Si quedan menos de 6 retos sin usar, recargamos y rebarajamos
+    if (barajaRetos.length < 6) {
+      barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
+    }
+    const sus6Retos = barajaRetos.splice(0, 6);
+
+    await doc.ref.update({
+      misionSecreta: barajaMisiones[i % barajaMisiones.length],
+      retosDisponibles: sus6Retos
+    });
     i++;
   }
-  alert("¡Misiones repartidas a todos!");
+  alert("¡Misiones y 6 putadas únicas repartidas a todos!");
 });
 
 document.getElementById("btn-admin-reset").addEventListener("click", async () => {
