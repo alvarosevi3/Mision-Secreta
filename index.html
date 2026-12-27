@@ -1,45 +1,26 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Misión Secreta - Nochevieja</title>
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0f172a">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <div class="app-container">
-    <!-- CABECERA -->
-    <header>
-      <h1>🤫 Misión Secreta</h1>
-      <button id="btn-admin-toggle" class="icon-btn" title="Panel Admin">⚙️</button>
-    </header>
-
-    <!-- AVISO PARA IPHONE (Solo sale si están en Safari sin añadir a inicio) -->
-    <div id="ios-banner" class="card warning hidden">
-      <h3>📲 Importante (iPhone)</h3>
-      <p>Para recibir alertas con la pantalla bloqueada:</p>
-      <ol>
-        <li>Pulsa el botón <strong>Compartir</strong> (abajo en Safari).</li>
-        <li>Elige <strong>"Añadir a pantalla de inicio"</strong>.</li>
-        <li>Ábrela desde el nuevo icono y entra aquí.</li>
-      </ol>
-    </div>
-
-    <!-- PANTALLA 1: REGISTRO -->
+<!-- PANTALLA 1: REGISTRO / ELEGIR USUARIO -->
     <section id="view-login" class="card">
       <h2>¿Quién eres?</h2>
-      <p class="subtitle">Pon tu nombre para unirte a la cena.</p>
+      <p class="subtitle">Elige tu usuario o crea uno nuevo.</p>
+
+      <!-- Lista de usuarios ya creados -->
+      <div id="lista-usuarios-login" class="user-list"></div>
+
+      <hr class="divider">
+
+      <p class="subtitle" style="margin-bottom: 8px;">O añade un usuario nuevo:</p>
       <input type="text" id="input-nombre" placeholder="Ej. Tío Pepe" maxlength="20">
-      <button id="btn-entrar" class="btn-primary">Entrar a la partida</button>
+      <button id="btn-entrar" class="btn-primary">Crear y entrar</button>
     </section>
 
     <!-- PANTALLA 2: JUEGO PRINCIPAL -->
     <section id="view-game" class="hidden">
+      <!-- Barra de quién eres -->
+      <div class="card whoami-card">
+        <span>👤 Jugando como: <strong id="whoami-nombre">...</strong></span>
+        <button id="btn-cambiar-usuario" class="btn-small">Cambiar</button>
+      </div>
+
       <!-- Estado de notificaciones -->
       <div id="notif-card" class="card info-card">
         <span id="notif-status">🔔 Alertas desactivadas</span>
@@ -88,15 +69,11 @@
       <h3>🛠️ Panel de Control</h3>
       <p class="subtitle">Solo para el organizador.</p>
       <button id="btn-admin-repartir" class="btn-primary">🎲 Repartir Misiones</button>
-      <button id="btn-admin-reset" class="btn-danger-outline" style="margin-top: 10px;">🔄 Reiniciar Partida</button>
-      <button id="btn-admin-cerrar" class="btn-small" style="margin-top: 15px;">Volver al juego</button>
-    </section>
-  </div>
+      <button id="btn-admin-reset" class="btn-danger-outline" style="margin-top: 10px;">🔄 Reiniciar Puntos y Fichas</button>
 
-  <!-- Firebase SDKs (Compat v10 para que funcione directo en GitHub Pages) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>
+      <hr class="divider">
+      <h4 style="margin-bottom: 8px;">👥 Gestionar usuarios</h4>
+      <div id="admin-lista-usuarios" class="admin-user-list"></div>
+
+      <button id="btn-admin-cerrar" class="btn-small" style="margin-top: 15px; width: 100%;">Volver</button>
+    </section>

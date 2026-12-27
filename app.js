@@ -1,17 +1,17 @@
 // === CONFIGURACIÓN ===
 const firebaseConfig = {
-  apiKey: "AIzaSyDwR3dTNo4Jo6kJyWHJ0HNJp7xmKp9xGv8",
-  authDomain: "mision-nochevieja.firebaseapp.com",
-  projectId: "mision-nochevieja",
-  storageBucket: "mision-nochevieja.firebasestorage.app",
-  messagingSenderId: "617234128618",
-  appId: "1:617234128618:web:f91649e87bebca48370193"
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  projectId: "TU_PROYECTO",
+  storageBucket: "TU_PROYECTO.appspot.com",
+  messagingSenderId: "TU_SENDER_ID",
+  appId: "TU_APP_ID"
 };
-const VAPID_KEY = "BO2s2DRmYG_FO1WxbEPh6yDRwSICznpYVEpfQWbfVeJ7uyZ4JAqcPfteY9WV8xT5gd4GmbqTuSOEh8FxReqOtB8";
+const VAPID_KEY = "TU_CLAVE_VAPID";
 const PIN_ADMIN = "2026";
-// La URL donde enviaremos la orden de notificación Push (la configuramos en el siguiente paso)
 const PUSH_ENDPOINT_URL = "https://push-server-hlm5.onrender.com/send-push";
-// === MISIONES Y RETOS (Edítalos a tu gusto) ===
+
+// === MISIONES Y RETOS ===
 const LISTA_MISIONES = [
   "Habla de extraterrestres al menos 3 veces durante la cena sin que sospechen.",
   "Consigue que toda la mesa aplauda algo que acabas de decir.",
@@ -34,9 +34,11 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const messaging = firebase.messaging();
 
-let jugadorId = localStorage.getItem("jugadorId");
+let jugadorId = null;
 let retoActualId = null;
 let timerInterval = null;
+let unsubMiJugador = null;
+let unsubRetos = null;
 
 // Elementos del DOM
 const iosBanner = document.getElementById("ios-banner");
@@ -58,24 +60,97 @@ LISTA_RETOS.forEach(reto => {
   selectReto.appendChild(opt);
 });
 
-// Arrancar si ya estaba registrado
-if (jugadorId) iniciarVistaJuego();
+// === LISTADO DE USUARIOS EN TIEMPO REAL (LOGIN, VÍCTIMAS Y ADMIN) ===
+db.collection("jugadores").onSnapshot(snapshot => {
+  // 1. Lista en pantalla de Login
+  const listaLogin = document.getElementById("lista-usuarios-login");
+  listaLogin.innerHTML = "";
+  if (snapshot.empty) {
+    listaLogin.innerHTML = '<p class="subtitle">Aún no hay usuarios creados.</p>';
+  }
 
-// === REGISTRO ===
+  // 2. Desplegable de víctimas
+  const selectVictima = document.getElementById("select-victima");
+  const seleccionActual = selectVictima.value;
+  selectVictima.innerHTML = '<option value="">Elige víctima...</option>';
+
+  // 3. Lista del panel Admin
+  const adminLista = document.getElementById("admin-lista-usuarios");
+  adminLista.innerHTML = "";
+
+  snapshot.forEach(doc => {
+    const data = doc.data();
+    const id = doc.id;
+
+    // Botón para entrar con usuario existente
+    const btn = document.createElement("button");
+    btn.className = "user-btn";
+    btn.innerHTML = `<span>${data.nombre}</span><span>Entrar →</span>`;
+    btn.addEventListener("click", () => seleccionarUsuario(id));
+    listaLogin.appendChild(btn);
+
+    // Opción en desplegable de víctimas (excepto yo mismo)
+    if (id !== jugadorId) {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = data.nombre;
+      selectVictima.appendChild(opt);
+    }
+
+    // Fila en el panel Admin con botón de borrar
+    const row = document.createElement("div");
+    row.className = "admin-user-row";
+    const info = document.createElement("span");
+    info.textContent = `${data.nombre} ${data.fcmToken ? "🔔" : "🔕"}`;
+    const btnDel = document.createElement("button");
+    btnDel.className = "btn-delete-user";
+    btnDel.textContent = "🗑️ Borrar";
+    btnDel.addEventListener("click", async () => {
+      if (!confirm(`¿Seguro que quieres borrar a "${data.nombre}"?`)) return;
+      await db.collection("jugadores").doc(id).delete();
+      if (jugadorId === id) cerrarSesionLocal();
+    });
+    row.appendChild(info);
+    row.appendChild(btnDel);
+    adminLista.appendChild(row);
+  });
+
+  selectVictima.value = seleccionActual;
+});
+
+// === ENTRAR / CREAR USUARIO ===
 document.getElementById("btn-entrar").addEventListener("click", async () => {
   const nombre = document.getElementById("input-nombre").value.trim();
   if (!nombre) return alert("Escribe tu nombre primero.");
-  jugadorId = nombre.toLowerCase().replace(/[^a-z0-9]/g, "_");
-  await db.collection("jugadores").doc(jugadorId).set({
+  const id = nombre.toLowerCase().replace(/[^a-z0-9]/g, "_");
+  await db.collection("jugadores").doc(id).set({
     nombre,
     misionSecreta: "Esperando a que el admin reparta misiones...",
     fichasPutada: 2,
     puntos: 0,
     fcmToken: ""
   }, { merge: true });
-  localStorage.setItem("jugadorId", jugadorId);
-  iniciarVistaJuego();
+  document.getElementById("input-nombre").value = "";
+  seleccionarUsuario(id);
 });
+
+function seleccionarUsuario(id) {
+  jugadorId = id;
+  localStorage.setItem("jugadorId", id);
+  iniciarVistaJuego();
+}
+
+function cerrarSesionLocal() {
+  jugadorId = null;
+  if (unsubMiJugador) unsubMiJugador();
+  if (unsubRetos) unsubRetos();
+  clearInterval(timerInterval);
+  viewGame.classList.add("hidden");
+  viewAdmin.classList.add("hidden");
+  viewLogin.classList.remove("hidden");
+}
+
+document.getElementById("btn-cambiar-usuario").addEventListener("click", cerrarSesionLocal);
 
 // === ACTIVAR NOTIFICACIONES PUSH ===
 document.getElementById("btn-activar-notif").addEventListener("click", async () => {
@@ -84,52 +159,49 @@ document.getElementById("btn-activar-notif").addEventListener("click", async () 
     if (permission !== "granted") return alert("Debes permitir las notificaciones.");
     const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
     const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
-    if (token) {
+    if (token && jugadorId) {
       await db.collection("jugadores").doc(jugadorId).update({ fcmToken: token });
       document.getElementById("notif-status").textContent = "✅ Alertas activadas";
       document.getElementById("btn-activar-notif").classList.add("hidden");
     }
   } catch (err) {
     console.error(err);
-    alert("Error activando alertas. En iPhone asegúrate de abrirla desde la pantalla de inicio.");
+    alert("Error activando alertas: " + err.message);
   }
 });
 
-// === ESCUCHADORES EN TIEMPO REAL ===
+// === VISTA DE JUEGO ===
 function iniciarVistaJuego() {
   viewLogin.classList.add("hidden");
+  viewAdmin.classList.add("hidden");
   viewGame.classList.remove("hidden");
 
+  if (unsubMiJugador) unsubMiJugador();
+  if (unsubRetos) unsubRetos();
+
   // Escuchar mis datos
-  db.collection("jugadores").doc(jugadorId).onSnapshot(doc => {
-    if (!doc.exists) return;
+  unsubMiJugador = db.collection("jugadores").doc(jugadorId).onSnapshot(doc => {
+    if (!doc.exists) {
+      alert("Tu usuario ha sido eliminado.");
+      return cerrarSesionLocal();
+    }
     const data = doc.data();
+    document.getElementById("whoami-nombre").textContent = data.nombre;
     document.getElementById("mi-mision").textContent = data.misionSecreta;
     document.getElementById("mis-puntos").textContent = data.puntos ?? 0;
     document.getElementById("mis-fichas").textContent = data.fichasPutada ?? 0;
+
     if (data.fcmToken) {
       document.getElementById("notif-status").textContent = "✅ Alertas activadas";
       document.getElementById("btn-activar-notif").classList.add("hidden");
+    } else {
+      document.getElementById("notif-status").textContent = "🔔 Alertas desactivadas";
+      document.getElementById("btn-activar-notif").classList.remove("hidden");
     }
   });
 
-  // Escuchar lista de jugadores para el desplegable de víctimas
-  db.collection("jugadores").onSnapshot(snapshot => {
-    const select = document.getElementById("select-victima");
-    const seleccionActual = select.value;
-    select.innerHTML = '<option value="">Elige víctima...</option>';
-    snapshot.forEach(doc => {
-      if (doc.id === jugadorId) return;
-      const opt = document.createElement("option");
-      opt.value = doc.id;
-      opt.textContent = doc.data().nombre;
-      select.appendChild(opt);
-    });
-    select.value = seleccionActual;
-  });
-
-  // Escuchar si me han mandado una putada pendiente
-  db.collection("retos_activos")
+  // Escuchar retos pendientes dirigidos a mí
+  unsubRetos = db.collection("retos_activos")
     .where("para", "==", jugadorId)
     .where("estado", "==", "pendiente")
     .onSnapshot(snapshot => {
@@ -161,7 +233,7 @@ function iniciarCuentaAtras(expiraMs) {
   }, 1000);
 }
 
-// === ENVIAR PUTADA ===
+// === ENVIAR PUTADA (con diagnóstico de errores) ===
 document.getElementById("btn-enviar-putada").addEventListener("click", async () => {
   const victimaId = document.getElementById("select-victima").value;
   const texto = document.getElementById("select-reto").value;
@@ -180,16 +252,29 @@ document.getElementById("btn-enviar-putada").addEventListener("click", async () 
   });
   await miRef.update({ fichasPutada: firebase.firestore.FieldValue.increment(-1) });
 
-  // Si hay servidor de Push configurado, dispara la notificación en segundo plano
-  if (PUSH_ENDPOINT_URL) {
+  if (!PUSH_ENDPOINT_URL) {
+    alert("ERROR: PUSH_ENDPOINT_URL está vacía en este dispositivo.");
+  } else {
     const victimaDoc = await db.collection("jugadores").doc(victimaId).get();
     const token = victimaDoc.data()?.fcmToken;
-    if (token) {
-      fetch(PUSH_ENDPOINT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, title: "🚨 ¡Alerta Secreta!", body: "Mira tu móvil con disimulo..." })
-      }).catch(() => {});
+    if (!token) {
+      alert("Putada guardada, pero la víctima NO tiene fcmToken guardado en Firestore.");
+    } else {
+      try {
+        const resp = await fetch(PUSH_ENDPOINT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token,
+            title: "🚨 ¡Alerta Secreta!",
+            body: "Mira tu móvil con disimulo..."
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) alert("Error de Render: " + JSON.stringify(data));
+      } catch (e) {
+        alert("Error de red al conectar con Render: " + e.message);
+      }
     }
   }
   alert("¡Putada enviada en secreto!");
@@ -211,6 +296,7 @@ document.getElementById("btn-reto-fallado").addEventListener("click", async () =
 document.getElementById("btn-admin-toggle").addEventListener("click", () => {
   const pin = prompt("Introduce el PIN de admin:");
   if (pin === PIN_ADMIN) {
+    viewLogin.classList.add("hidden");
     viewGame.classList.add("hidden");
     viewAdmin.classList.remove("hidden");
   }
@@ -218,7 +304,8 @@ document.getElementById("btn-admin-toggle").addEventListener("click", () => {
 
 document.getElementById("btn-admin-cerrar").addEventListener("click", () => {
   viewAdmin.classList.add("hidden");
-  viewGame.classList.remove("hidden");
+  if (jugadorId) viewGame.classList.remove("hidden");
+  else viewLogin.classList.remove("hidden");
 });
 
 document.getElementById("btn-admin-repartir").addEventListener("click", async () => {
