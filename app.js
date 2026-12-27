@@ -89,15 +89,6 @@ const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 const esStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
 if (esIOS && !esStandalone) iosBanner.classList.remove("hidden");
 
-// Rellenar desplegable de retos
-const selectReto = document.getElementById("select-reto");
-LISTA_RETOS.forEach(reto => {
-  const opt = document.createElement("option");
-  opt.value = reto;
-  opt.textContent = reto;
-  selectReto.appendChild(opt);
-});
-
 // === LISTADO DE USUARIOS EN TIEMPO REAL (LOGIN, VÍCTIMAS Y ADMIN) ===
 db.collection("jugadores").onSnapshot(snapshot => {
   const listaLogin = document.getElementById("lista-usuarios-login");
@@ -117,14 +108,13 @@ db.collection("jugadores").onSnapshot(snapshot => {
     const data = doc.data();
     const id = doc.id;
 
-    // Botón para entrar con usuario existente (PIDE CONTRASEÑA)
+    // 1. Botón para entrar con usuario existente (SIEMPRE PIDE CONTRASEÑA)
     const btn = document.createElement("button");
     btn.className = "user-btn";
     btn.innerHTML = `<span>${data.nombre}</span><span>🔒 Entrar</span>`;
     btn.addEventListener("click", () => {
       if (!data.password) {
-        // Por si queda algún usuario antiguo sin contraseña creada
-        return seleccionarUsuario(id);
+        return alert(`El usuario "${data.nombre}" se creó sin contraseña. Bórralo desde el panel Admin y créalo de nuevo.`);
       }
       const intento = prompt(`Introduce la contraseña de ${data.nombre}:`);
       if (intento === null) return;
@@ -136,7 +126,7 @@ db.collection("jugadores").onSnapshot(snapshot => {
     });
     listaLogin.appendChild(btn);
 
-    // Opción en desplegable de víctimas (excepto yo mismo)
+    // 2. Opción en desplegable de víctimas (excepto yo mismo)
     if (id !== jugadorId) {
       const opt = document.createElement("option");
       opt.value = id;
@@ -144,7 +134,7 @@ db.collection("jugadores").onSnapshot(snapshot => {
       selectVictima.appendChild(opt);
     }
 
-    // Fila en el panel Admin con botón de borrar
+    // 3. Fila en el panel Admin con botón de borrar (incluye retos)
     const row = document.createElement("div");
     row.className = "admin-user-row";
     const info = document.createElement("span");
@@ -155,10 +145,8 @@ db.collection("jugadores").onSnapshot(snapshot => {
     btnDel.addEventListener("click", async () => {
       if (!confirm(`¿Seguro que quieres borrar a "${data.nombre}" y todos sus retos?`)) return;
 
-      // 1. Borrar el usuario de la colección "jugadores"
       await db.collection("jugadores").doc(id).delete();
 
-      // 2. Borrar los retos donde era la víctima ("para") o el emisor ("de")
       const retosPara = await db.collection("retos_activos").where("para", "==", id).get();
       const retosDe = await db.collection("retos_activos").where("de", "==", id).get();
 
@@ -177,7 +165,7 @@ db.collection("jugadores").onSnapshot(snapshot => {
   selectVictima.value = seleccionActual;
 });
 
-// === ENTRAR / CREAR USUARIO NUEVO CON CONTRASEÑA ===
+// === CREAR USUARIO NUEVO CON CONTRASEÑA (ÚNICO LISTENER) ===
 document.getElementById("btn-entrar").addEventListener("click", async () => {
   const nombre = document.getElementById("input-nombre").value.trim();
   const password = document.getElementById("input-password").value.trim();
@@ -198,27 +186,12 @@ document.getElementById("btn-entrar").addEventListener("click", async () => {
     misionSecreta: "Esperando a que el admin reparta misiones...",
     fichasPutada: 2,
     puntos: 0,
-    fcmToken: ""
+    fcmToken: "",
+    retosDisponibles: []
   });
 
   document.getElementById("input-nombre").value = "";
   document.getElementById("input-password").value = "";
-  seleccionarUsuario(id);
-});
-
-// === ENTRAR / CREAR USUARIO ===
-document.getElementById("btn-entrar").addEventListener("click", async () => {
-  const nombre = document.getElementById("input-nombre").value.trim();
-  if (!nombre) return alert("Escribe tu nombre primero.");
-  const id = nombre.toLowerCase().replace(/[^a-z0-9]/g, "_");
-  await db.collection("jugadores").doc(id).set({
-    nombre,
-    misionSecreta: "Esperando a que el admin reparta misiones...",
-    fichasPutada: 2,
-    puntos: 0,
-    fcmToken: ""
-  }, { merge: true });
-  document.getElementById("input-nombre").value = "";
   seleccionarUsuario(id);
 });
 
@@ -404,7 +377,6 @@ document.getElementById("btn-admin-repartir").addEventListener("click", async ()
 
   let i = 0;
   for (const doc of snap.docs) {
-    // Si quedan menos de 6 retos sin usar, recargamos y rebarajamos
     if (barajaRetos.length < 6) {
       barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
     }
