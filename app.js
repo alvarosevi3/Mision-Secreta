@@ -218,8 +218,17 @@ document.getElementById("btn-activar-notif").addEventListener("click", async () 
   try {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return alert("Debes permitir las notificaciones.");
-    const swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
-    const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
+
+    // 1. Registrar el Service Worker
+    await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+    // 2. Esperar a que esté completamente ACTIVO (evita el error 'no active Service Worker')
+    const swReg = await navigator.serviceWorker.ready;
+
+    const token = await messaging.getToken({
+      vapidKey: VAPID_KEY,
+      serviceWorkerRegistration: swReg
+    });
+
     if (token && jugadorId) {
       await db.collection("jugadores").doc(jugadorId).update({ fcmToken: token });
       document.getElementById("notif-status").textContent = "✅ Alertas activadas";
