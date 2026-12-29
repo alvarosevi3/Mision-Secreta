@@ -165,14 +165,26 @@ db.collection("jugadores").onSnapshot(snapshot => {
     btnDel.className = "btn-delete-user";
     btnDel.textContent = "🗑️ Borrar";
     btnDel.addEventListener("click", async () => {
-      if (!confirm(`¿Borrar a "${data.nombre}" y todos sus retos?`)) return;
+      if (!confirm(`¿Borrar a "${data.nombre}", sus retos y sus verificaciones?`)) return;
+
+      // 1. Borrar usuario
       await db.collection("jugadores").doc(id).delete();
+
+      // 2. Borrar retos donde participaba
       const retosPara = await db.collection("retos_activos").where("para", "==", id).get();
       const retosDe = await db.collection("retos_activos").where("de", "==", id).get();
+
+      // 3. Borrar verificaciones de árbitro donde participaba
+      const verifJugador = await db.collection("verificaciones").where("jugadorId", "==", id).get();
+      const verifArbitro = await db.collection("verificaciones").where("arbitroId", "==", id).get();
+
       const borrados = [];
       retosPara.forEach(r => borrados.push(r.ref.delete()));
       retosDe.forEach(r => borrados.push(r.ref.delete()));
+      verifJugador.forEach(v => borrados.push(v.ref.delete()));
+      verifArbitro.forEach(v => borrados.push(v.ref.delete()));
       await Promise.all(borrados);
+
       if (jugadorId === id) cerrarSesionLocal();
     });
     row.appendChild(info);
@@ -480,10 +492,17 @@ document.getElementById("btn-admin-repartir").addEventListener("click", async ()
 });
 
 document.getElementById("btn-admin-reset").addEventListener("click", async () => {
-  if (!confirm("¿Reiniciar fichas y puntos de todos?")) return;
+  if (!confirm("¿Reiniciar fichas, puntos y verificaciones pendientes de todos?")) return;
+
+  const verifs = await db.collection("verificaciones").where("estado", "==", "pendiente").get();
+  const borrados = [];
+  verifs.forEach(v => borrados.push(v.ref.delete()));
+  await Promise.all(borrados);
+
   const snap = await db.collection("jugadores").get();
   for (const doc of snap.docs) {
     await doc.ref.update({ fichasPutada: 2, puntos: 0, misionSecreta: "Esperando nueva ronda..." });
   }
+  document.getElementById("mision-estado-msg")?.classList.add("hidden");
   alert("Partida reiniciada.");
 });
