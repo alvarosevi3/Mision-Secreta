@@ -81,12 +81,17 @@ fetch("https://push-server-hlm5.onrender.com").catch(() => {});
 let jugadorId = null;
 let miNombre = "";
 let miMisionActual = "";
+let miArbitroId = null;
 let retoActualId = null;
+let retoActualDe = null;
+let retoActualTexto = "";
 let verificacionActual = null;
+let verifPutadaActual = null;
 let timerInterval = null;
 let unsubMiJugador = null;
 let unsubRetos = null;
 let unsubVerificaciones = null;
+let unsubVerifPutadas = null;
 
 // Elementos del DOM
 const iosBanner = document.getElementById("ios-banner");
@@ -115,7 +120,7 @@ async function enviarPushAToken(targetId, title, body) {
   }
 }
 
-// === LISTADO DE USUARIOS EN TIEMPO REAL (LOGIN, VÍCTIMAS, RANKING Y ADMIN) ===
+// === LISTADO DE USUARIOS EN TIEMPO REAL ===
 db.collection("jugadores").onSnapshot(snapshot => {
   const listaLogin = document.getElementById("lista-usuarios-login");
   listaLogin.innerHTML = "";
@@ -166,15 +171,10 @@ db.collection("jugadores").onSnapshot(snapshot => {
     btnDel.textContent = "🗑️ Borrar";
     btnDel.addEventListener("click", async () => {
       if (!confirm(`¿Borrar a "${data.nombre}", sus retos y sus verificaciones?`)) return;
-
-      // 1. Borrar usuario
       await db.collection("jugadores").doc(id).delete();
 
-      // 2. Borrar retos donde participaba
       const retosPara = await db.collection("retos_activos").where("para", "==", id).get();
       const retosDe = await db.collection("retos_activos").where("de", "==", id).get();
-
-      // 3. Borrar verificaciones de árbitro donde participaba
       const verifJugador = await db.collection("verificaciones").where("jugadorId", "==", id).get();
       const verifArbitro = await db.collection("verificaciones").where("arbitroId", "==", id).get();
 
@@ -194,7 +194,7 @@ db.collection("jugadores").onSnapshot(snapshot => {
 
   selectVictima.value = seleccionActual;
 
-  // Renderizar Ranking ordenado
+  // Ranking ordenado
   ranking.sort((a, b) => b.puntos - a.puntos);
   const rankingList = document.getElementById("ranking-list");
   if (rankingList) {
@@ -228,7 +228,9 @@ document.getElementById("btn-entrar").addEventListener("click", async () => {
     fichasPutada: 2,
     puntos: 0,
     fcmToken: "",
-    retosDisponibles: []
+    retosDisponibles: [],
+    miArbitroId: "",
+    arbitroDeNombre: ""
   });
 
   document.getElementById("input-nombre").value = "";
@@ -247,6 +249,7 @@ function cerrarSesionLocal() {
   if (unsubMiJugador) unsubMiJugador();
   if (unsubRetos) unsubRetos();
   if (unsubVerificaciones) unsubVerificaciones();
+  if (unsubVerifPutadas) unsubVerifPutadas();
   clearInterval(timerInterval);
   viewGame.classList.add("hidden");
   viewAdmin.classList.add("hidden");
@@ -282,6 +285,7 @@ function iniciarVistaJuego() {
   if (unsubMiJugador) unsubMiJugador();
   if (unsubRetos) unsubRetos();
   if (unsubVerificaciones) unsubVerificaciones();
+  if (unsubVerifPutadas) unsubVerifPutadas();
 
   // 1. Mis datos
   unsubMiJugador = db.collection("jugadores").doc(jugadorId).onSnapshot(doc => {
@@ -292,11 +296,22 @@ function iniciarVistaJuego() {
     const data = doc.data();
     miNombre = data.nombre;
     miMisionActual = data.misionSecreta;
+    miArbitroId = data.miArbitroId || null;
+
     document.getElementById("whoami-nombre").textContent = data.nombre;
     document.getElementById("mi-mision").textContent = data.misionSecreta;
     document.getElementById("mis-puntos").textContent = data.puntos ?? 0;
     document.getElementById("mis-fichas").textContent = data.fichasPutada ?? 0;
     actualizarDesplegableRetos(data.retosDisponibles);
+
+    // Mostrar a quién arbitro durante toda la partida
+    const arbitroCard = document.getElementById("arbitro-info-card");
+    if (data.arbitroDeNombre) {
+      document.getElementById("a-quien-arbitro").textContent = data.arbitroDeNombre;
+      arbitroCard.classList.remove("hidden");
+    } else {
+      arbitroCard.classList.add("hidden");
+    }
 
     if (data.fcmToken) {
       document.getElementById("notif-status").textContent = "✅ Alertas activadas";
@@ -307,7 +322,7 @@ function iniciarVistaJuego() {
     }
   });
 
-  // 2. Retos (putadas) recibidos
+  // 2. Retos (putadas) recibidos pendientes
   unsubRetos = db.collection("retos_activos")
     .where("para", "==", jugadorId)
     .where("estado", "==", "pendiente")
@@ -320,14 +335,16 @@ function iniciarVistaJuego() {
         return;
       }
       const doc = snapshot.docs[0];
-      retoActualId = doc.id;
       const data = doc.data();
+      retoActualId = doc.id;
+      retoActualDe = data.de;
+      retoActualTexto = data.texto;
       document.getElementById("reto-texto").textContent = data.texto;
       card.classList.remove("hidden");
       iniciarCuentaAtras(data.expiraEn);
     });
 
-  // 3. Verificaciones donde me toca ser ÁRBITRO
+  // 3. Verificaciones de MISIONES donde yo soy el árbitro fijo
   unsubVerificaciones = db.collection("verificaciones")
     .where("arbitroId", "==", jugadorId)
     .where("estado", "==", "pendiente")
@@ -344,6 +361,24 @@ function iniciarVistaJuego() {
         `${verificacionActual.jugadorNombre} dice que ha cumplido: "${verificacionActual.mision}". ¿Es verdad?`;
       card.classList.remove("hidden");
     });
+
+  // 4. Verificaciones de PUTADAS que YO mandé
+  unsubVerifPutadas = db.collection("retos_activos")
+    .where("de", "==", jugadorId)
+    .where("estado", "==", "por_verificar")
+    .onSnapshot(snapshot => {
+      const card = document.getElementById("verif-putada-card");
+      if (snapshot.empty) {
+        card.classList.add("hidden");
+        verifPutadaActual = null;
+        return;
+      }
+      const doc = snapshot.docs[0];
+      verifPutadaActual = { id: doc.id, ...doc.data() };
+      document.getElementById("verif-putada-texto").textContent =
+        `${verifPutadaActual.paraNombre || "Tu víctima"} dice que ha cumplido tu putada: "${verifPutadaActual.texto}". ¿La hizo?`;
+      card.classList.remove("hidden");
+    });
 }
 
 function iniciarCuentaAtras(expiraMs) {
@@ -358,45 +393,37 @@ function iniciarCuentaAtras(expiraMs) {
   }, 1000);
 }
 
-// === PEDIR VERIFICACIÓN DE MI MISIÓN ===
+// === PEDIR VERIFICACIÓN DE MI MISIÓN (AL ÁRBITRO FIJO) ===
 document.getElementById("btn-mision-cumplida").addEventListener("click", async () => {
   if (!miMisionActual || miMisionActual.startsWith("Esperando")) {
     return alert("Aún no tienes una misión asignada.");
   }
+  if (!miArbitroId) {
+    return alert("El admin aún no ha repartido los árbitros. Pulsa 'Repartir Misiones' en el Panel Admin.");
+  }
 
-  // Comprobar si ya tengo una verificación pendiente
   const prev = await db.collection("verificaciones")
     .where("jugadorId", "==", jugadorId)
     .where("estado", "==", "pendiente")
     .get();
-  if (!prev.empty) return alert("Ya estás esperando a que el árbitro verifique esta misión.");
-
-  // Elegir otro jugador al azar como árbitro
-  const snap = await db.collection("jugadores").get();
-  const candidatos = [];
-  snap.forEach(doc => {
-    if (doc.id !== jugadorId) candidatos.push({ id: doc.id, nombre: doc.data().nombre });
-  });
-  if (candidatos.length === 0) return alert("Necesitas al menos otro jugador en la partida.");
-
-  const arbitro = candidatos[Math.floor(Math.random() * candidatos.length)];
+  if (!prev.empty) return alert("Ya estás esperando a que tu árbitro verifique esta misión.");
 
   await db.collection("verificaciones").add({
     jugadorId,
     jugadorNombre: miNombre,
     mision: miMisionActual,
-    arbitroId: arbitro.id,
+    arbitroId: miArbitroId,
     estado: "pendiente"
   });
 
-  enviarPushAToken(arbitro.id, "🕵️ ¡Te toca ser árbitro!", `${miNombre} dice que cumplió su misión. Entra y confirma.`);
+  enviarPushAToken(miArbitroId, "🕵️ ¡Te toca arbitrar!", `${miNombre} dice que cumplió su misión. Entra y confirma.`);
   const msg = document.getElementById("mision-estado-msg");
-  msg.textContent = `⏳ Esperando a que un árbitro confirme si la cumpliste...`;
+  msg.textContent = "⏳ Esperando a que tu árbitro confirme si la cumpliste...";
   msg.classList.remove("hidden");
-  alert("¡Aviso enviado a un árbitro secreto!");
+  alert("¡Aviso enviado a tu árbitro!");
 });
 
-// === RESPONDER COMO ÁRBITRO ===
+// === RESPONDER COMO ÁRBITRO DE MISIÓN ===
 document.getElementById("btn-verif-si").addEventListener("click", async () => {
   if (!verificacionActual) return;
   const { id, jugadorId: jId, mision } = verificacionActual;
@@ -415,12 +442,14 @@ document.getElementById("btn-verif-no").addEventListener("click", async () => {
   const { id, jugadorId: jId } = verificacionActual;
 
   await db.collection("verificaciones").doc(id).update({ estado: "rechazada" });
-  enviarPushAToken(jId, "❌ Misión rechazada", "El árbitro dice que no la cumpliste.");
+  enviarPushAToken(jId, "❌ Misión rechazada", "Tu árbitro dice que no la cumpliste.");
 });
 
 // === ENVIAR PUTADA CON RETRASO DE 35 SEGUNDOS ===
 document.getElementById("btn-enviar-putada").addEventListener("click", async () => {
-  const victimaId = document.getElementById("select-victima").value;
+  const selectVictima = document.getElementById("select-victima");
+  const victimaId = selectVictima.value;
+  const victimaNombre = selectVictima.options[selectVictima.selectedIndex]?.text || "";
   const texto = document.getElementById("select-reto").value;
   if (!victimaId || !texto) return alert("Elige una víctima y un reto.");
 
@@ -435,6 +464,7 @@ document.getElementById("btn-enviar-putada").addEventListener("click", async () 
     await db.collection("retos_activos").add({
       de: jugadorId,
       para: victimaId,
+      paraNombre: victimaNombre,
       texto,
       expiraEn: Date.now() + 5 * 60 * 1000,
       estado: "pendiente"
@@ -443,16 +473,35 @@ document.getElementById("btn-enviar-putada").addEventListener("click", async () 
   }, RETRASO_PUTADA_MS);
 });
 
-// === RESOLVER PUTADA ===
+// === RESOLVER PUTADA RECIBIDA (LA VERIFICA QUIEN LA MANDÓ) ===
 document.getElementById("btn-reto-cumplido").addEventListener("click", async () => {
   if (!retoActualId) return;
-  await db.collection("retos_activos").doc(retoActualId).update({ estado: "cumplido" });
-  await db.collection("jugadores").doc(jugadorId).update({ puntos: firebase.firestore.FieldValue.increment(1) });
+  await db.collection("retos_activos").doc(retoActualId).update({ estado: "por_verificar" });
+  if (retoActualDe) {
+    enviarPushAToken(retoActualDe, "💣 ¡Confirma tu putada!", `${miNombre} dice que ya la ha cumplido. Entra y verifica.`);
+  }
+  alert("Enviado a quien te mandó la putada para que lo confirme.");
 });
 
 document.getElementById("btn-reto-fallado").addEventListener("click", async () => {
   if (!retoActualId) return;
   await db.collection("retos_activos").doc(retoActualId).update({ estado: "fallado" });
+});
+
+// === RESPONDER A LA VERIFICACIÓN DE MI PUTADA ===
+document.getElementById("btn-putada-si").addEventListener("click", async () => {
+  if (!verifPutadaActual) return;
+  const { id, para } = verifPutadaActual;
+  await db.collection("retos_activos").doc(id).update({ estado: "cumplido" });
+  await db.collection("jugadores").doc(para).update({ puntos: firebase.firestore.FieldValue.increment(1) });
+  enviarPushAToken(para, "✅ ¡Putada confirmada!", "+1 punto añadido a tu marcador.");
+});
+
+document.getElementById("btn-putada-no").addEventListener("click", async () => {
+  if (!verifPutadaActual) return;
+  const { id, para } = verifPutadaActual;
+  await db.collection("retos_activos").doc(id).update({ estado: "rechazado" });
+  enviarPushAToken(para, "❌ Putada rechazada", "Quien te la mandó dice que no la cumpliste.");
 });
 
 // === PANEL ADMIN ===
@@ -471,28 +520,44 @@ document.getElementById("btn-admin-cerrar").addEventListener("click", () => {
   else viewLogin.classList.remove("hidden");
 });
 
+// Repartir misiones, 6 putadas únicas Y círculo cerrado de árbitros (sin parejas cruzadas)
 document.getElementById("btn-admin-repartir").addEventListener("click", async () => {
   const snap = await db.collection("jugadores").get();
+  if (snap.size < 3) {
+    return alert("Necesitas al menos 3 jugadores para crear la rueda de árbitros sin parejas cruzadas.");
+  }
+
+  // Barajar jugadores para formar un círculo cerrado: i arbitra a (i + 1) % n
+  const jugadores = snap.docs
+    .map(doc => ({ ref: doc.ref, id: doc.id, nombre: doc.data().nombre }))
+    .sort(() => Math.random() - 0.5);
+
   const barajaMisiones = [...LISTA_MISIONES].sort(() => Math.random() - 0.5);
   let barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
 
-  let i = 0;
-  for (const doc of snap.docs) {
+  const n = jugadores.length;
+  for (let i = 0; i < n; i++) {
+    const jugador = jugadores[i];
+    const personaQueArbitra = jugadores[(i + 1) % n]; // A quién arbitra 'jugador'
+    const suArbitro = jugadores[(i - 1 + n) % n];      // Quién arbitra a 'jugador'
+
     if (barajaRetos.length < 6) {
       barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
     }
     const sus6Retos = barajaRetos.splice(0, 6);
-    await doc.ref.update({
+
+    await jugador.ref.update({
       misionSecreta: barajaMisiones[i % barajaMisiones.length],
-      retosDisponibles: sus6Retos
+      retosDisponibles: sus6Retos,
+      miArbitroId: suArbitro.id,
+      arbitroDeNombre: personaQueArbitra.nombre
     });
-    i++;
   }
-  alert("¡Misiones y 6 putadas únicas repartidas a todos!");
+  alert("¡Misiones, 6 putadas únicas y rueda de árbitros repartidas a todos!");
 });
 
 document.getElementById("btn-admin-reset").addEventListener("click", async () => {
-  if (!confirm("¿Reiniciar fichas, puntos y verificaciones pendientes de todos?")) return;
+  if (!confirm("¿Reiniciar fichas, puntos, retos y verificaciones pendientes?")) return;
 
   const verifs = await db.collection("verificaciones").where("estado", "==", "pendiente").get();
   const borrados = [];
@@ -501,7 +566,13 @@ document.getElementById("btn-admin-reset").addEventListener("click", async () =>
 
   const snap = await db.collection("jugadores").get();
   for (const doc of snap.docs) {
-    await doc.ref.update({ fichasPutada: 2, puntos: 0, misionSecreta: "Esperando nueva ronda..." });
+    await doc.ref.update({
+      fichasPutada: 2,
+      puntos: 0,
+      misionSecreta: "Esperando nueva ronda...",
+      miArbitroId: "",
+      arbitroDeNombre: ""
+    });
   }
   document.getElementById("mision-estado-msg")?.classList.add("hidden");
   alert("Partida reiniciada.");
