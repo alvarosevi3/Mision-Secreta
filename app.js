@@ -10,15 +10,20 @@ const firebaseConfig = {
 const VAPID_KEY = "BO2s2DRmYG_FO1WxbEPh6yDRwSICznpYVEpfQWbfVeJ7uyZ4JAqcPfteY9WV8xT5gd4GmbqTuSOEh8FxReqOtB8";
 const PIN_ADMIN = "2026";
 const PUSH_ENDPOINT_URL = "https://push-server-hlm5.onrender.com/send-push";
+const RETRASO_PUTADA_MS = 35000; // 35 segundos de retraso
 
-// === MISIONES Y RETOS ===
+// === MISIONES INFINITAS ===
 const LISTA_MISIONES = [
   "Habla de extraterrestres al menos 3 veces durante la cena sin que sospechen.",
   "Consigue que toda la mesa aplauda algo que acabas de decir.",
   "Levanta tu copa y haz un brindis súper serio por algo absurdo (ej. los calcetines).",
   "Consigue que alguien te diga exactamente la palabra 'croqueta'.",
   "Di 'en mi época' o 'cuando yo era joven' 3 veces en conversaciones distintas.",
-  "Pide la sal o el agua usando un acento extranjero durante 5 minutos seguidos."
+  "Pide la sal o el agua usando un acento extranjero durante 5 minutos seguidos.",
+  "Consigue que alguien de la mesa te pregunte la hora.",
+  "Cuela el título de una película famosa en medio de una frase normal.",
+  "Consigue que alguien se ría contando algo completamente normal y sin gracia.",
+  "Haz que la persona de tu derecha te pase el agua o el pan sin decírselo directamente."
 ];
 
 const LISTA_RETOS = [
@@ -48,22 +53,22 @@ const LISTA_RETOS = [
   "Haz un pequeño baile sentado en la silla durante 10 segundos."
 ];
 
+function obtenerNuevaMisionAleatoria(misionActual = "") {
+  const disponibles = LISTA_MISIONES.filter(m => m !== misionActual);
+  return disponibles[Math.floor(Math.random() * disponibles.length)];
+}
+
 function actualizarDesplegableRetos(retosDelJugador) {
   const selectReto = document.getElementById("select-reto");
   const seleccionActual = selectReto.value;
   selectReto.innerHTML = '<option value="">Elige el reto...</option>';
-
-  const lista = Array.isArray(retosDelJugador) && retosDelJugador.length > 0
-    ? retosDelJugador
-    : [];
-
+  const lista = Array.isArray(retosDelJugador) ? retosDelJugador : [];
   lista.forEach(reto => {
     const opt = document.createElement("option");
     opt.value = reto;
     opt.textContent = reto;
     selectReto.appendChild(opt);
   });
-
   selectReto.value = seleccionActual;
 }
 
@@ -71,12 +76,17 @@ function actualizarDesplegableRetos(retosDelJugador) {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const messaging = firebase.messaging();
+fetch("https://push-server-hlm5.onrender.com").catch(() => {});
 
 let jugadorId = null;
+let miNombre = "";
+let miMisionActual = "";
 let retoActualId = null;
+let verificacionActual = null;
 let timerInterval = null;
 let unsubMiJugador = null;
 let unsubRetos = null;
+let unsubVerificaciones = null;
 
 // Elementos del DOM
 const iosBanner = document.getElementById("ios-banner");
@@ -84,18 +94,32 @@ const viewLogin = document.getElementById("view-login");
 const viewGame = document.getElementById("view-game");
 const viewAdmin = document.getElementById("view-admin");
 
-// Detectar iPhone fuera de modo App (PWA)
 const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 const esStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
 if (esIOS && !esStandalone) iosBanner.classList.remove("hidden");
 
-// === LISTADO DE USUARIOS EN TIEMPO REAL (LOGIN, VÍCTIMAS Y ADMIN) ===
+// === FUNCIÓN AUXILIAR PARA ENVIAR PUSH ===
+async function enviarPushAToken(targetId, title, body) {
+  if (!PUSH_ENDPOINT_URL) return;
+  try {
+    const doc = await db.collection("jugadores").doc(targetId).get();
+    const token = doc.data()?.fcmToken;
+    if (!token) return;
+    await fetch(PUSH_ENDPOINT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, title, body })
+    });
+  } catch (e) {
+    console.error("Error enviando Push:", e);
+  }
+}
+
+// === LISTADO DE USUARIOS EN TIEMPO REAL (LOGIN, VÍCTIMAS, RANKING Y ADMIN) ===
 db.collection("jugadores").onSnapshot(snapshot => {
   const listaLogin = document.getElementById("lista-usuarios-login");
   listaLogin.innerHTML = "";
-  if (snapshot.empty) {
-    listaLogin.innerHTML = '<p class="subtitle">Aún no hay usuarios creados.</p>';
-  }
+  if (snapshot.empty) listaLogin.innerHTML = '<p class="subtitle">Aún no hay usuarios creados.</p>';
 
   const selectVictima = document.getElementById("select-victima");
   const seleccionActual = selectVictima.value;
@@ -104,29 +128,27 @@ db.collection("jugadores").onSnapshot(snapshot => {
   const adminLista = document.getElementById("admin-lista-usuarios");
   adminLista.innerHTML = "";
 
+  const ranking = [];
+
   snapshot.forEach(doc => {
     const data = doc.data();
     const id = doc.id;
+    ranking.push({ id, nombre: data.nombre, puntos: data.puntos ?? 0 });
 
-    // 1. Botón para entrar con usuario existente (SIEMPRE PIDE CONTRASEÑA)
+    // Login con contraseña
     const btn = document.createElement("button");
     btn.className = "user-btn";
     btn.innerHTML = `<span>${data.nombre}</span><span>🔒 Entrar</span>`;
     btn.addEventListener("click", () => {
-      if (!data.password) {
-        return alert(`El usuario "${data.nombre}" se creó sin contraseña. Bórralo desde el panel Admin y créalo de nuevo.`);
-      }
+      if (!data.password) return alert(`"${data.nombre}" no tiene contraseña. Bórralo desde Admin.`);
       const intento = prompt(`Introduce la contraseña de ${data.nombre}:`);
       if (intento === null) return;
-      if (intento === data.password) {
-        seleccionarUsuario(id);
-      } else {
-        alert("❌ Contraseña incorrecta. ¡No cotillees!");
-      }
+      if (intento === data.password) seleccionarUsuario(id);
+      else alert("❌ Contraseña incorrecta.");
     });
     listaLogin.appendChild(btn);
 
-    // 2. Opción en desplegable de víctimas (excepto yo mismo)
+    // Víctimas
     if (id !== jugadorId) {
       const opt = document.createElement("option");
       opt.value = id;
@@ -134,27 +156,23 @@ db.collection("jugadores").onSnapshot(snapshot => {
       selectVictima.appendChild(opt);
     }
 
-    // 3. Fila en el panel Admin con botón de borrar (incluye retos)
+    // Panel Admin
     const row = document.createElement("div");
     row.className = "admin-user-row";
     const info = document.createElement("span");
-    info.textContent = `${data.nombre} ${data.fcmToken ? "🔔" : "🔕"}`;
+    info.textContent = `${data.nombre} ${data.fcmToken ? "🔔" : "🔕"} (${data.puntos ?? 0} pts)`;
     const btnDel = document.createElement("button");
     btnDel.className = "btn-delete-user";
     btnDel.textContent = "🗑️ Borrar";
     btnDel.addEventListener("click", async () => {
-      if (!confirm(`¿Seguro que quieres borrar a "${data.nombre}" y todos sus retos?`)) return;
-
+      if (!confirm(`¿Borrar a "${data.nombre}" y todos sus retos?`)) return;
       await db.collection("jugadores").doc(id).delete();
-
       const retosPara = await db.collection("retos_activos").where("para", "==", id).get();
       const retosDe = await db.collection("retos_activos").where("de", "==", id).get();
-
       const borrados = [];
       retosPara.forEach(r => borrados.push(r.ref.delete()));
       retosDe.forEach(r => borrados.push(r.ref.delete()));
       await Promise.all(borrados);
-
       if (jugadorId === id) cerrarSesionLocal();
     });
     row.appendChild(info);
@@ -163,21 +181,32 @@ db.collection("jugadores").onSnapshot(snapshot => {
   });
 
   selectVictima.value = seleccionActual;
+
+  // Renderizar Ranking ordenado
+  ranking.sort((a, b) => b.puntos - a.puntos);
+  const rankingList = document.getElementById("ranking-list");
+  if (rankingList) {
+    rankingList.innerHTML = "";
+    ranking.forEach((j, idx) => {
+      const medalla = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}.`;
+      const row = document.createElement("div");
+      row.className = "ranking-row";
+      row.innerHTML = `<span>${medalla} ${j.nombre}</span><strong>${j.puntos} pts</strong>`;
+      rankingList.appendChild(row);
+    });
+  }
 });
 
-// === CREAR USUARIO NUEVO CON CONTRASEÑA (ÚNICO LISTENER) ===
+// === CREAR USUARIO NUEVO ===
 document.getElementById("btn-entrar").addEventListener("click", async () => {
   const nombre = document.getElementById("input-nombre").value.trim();
   const password = document.getElementById("input-password").value.trim();
-  if (!nombre) return alert("Escribe tu nombre primero.");
-  if (!password) return alert("Elige una contraseña o PIN para que nadie cotillee tu misión.");
+  if (!nombre || !password) return alert("Escribe tu nombre y una contraseña.");
 
   const id = nombre.toLowerCase().replace(/[^a-z0-9]/g, "_");
   const docRef = db.collection("jugadores").doc(id);
-  const existente = await docRef.get();
-
-  if (existente.exists) {
-    return alert("Ese nombre ya existe. Toca tu nombre en la lista de arriba y pon tu contraseña.");
+  if ((await docRef.get()).exists) {
+    return alert("Ese nombre ya existe. Toca tu nombre en la lista de arriba.");
   }
 
   await docRef.set({
@@ -205,6 +234,7 @@ function cerrarSesionLocal() {
   jugadorId = null;
   if (unsubMiJugador) unsubMiJugador();
   if (unsubRetos) unsubRetos();
+  if (unsubVerificaciones) unsubVerificaciones();
   clearInterval(timerInterval);
   viewGame.classList.add("hidden");
   viewAdmin.classList.add("hidden");
@@ -218,24 +248,15 @@ document.getElementById("btn-activar-notif").addEventListener("click", async () 
   try {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") return alert("Debes permitir las notificaciones.");
-
-    // 1. Registrar el Service Worker
     await navigator.serviceWorker.register("./firebase-messaging-sw.js");
-    // 2. Esperar a que esté completamente ACTIVO (evita el error 'no active Service Worker')
     const swReg = await navigator.serviceWorker.ready;
-
-    const token = await messaging.getToken({
-      vapidKey: VAPID_KEY,
-      serviceWorkerRegistration: swReg
-    });
-
+    const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
     if (token && jugadorId) {
       await db.collection("jugadores").doc(jugadorId).update({ fcmToken: token });
       document.getElementById("notif-status").textContent = "✅ Alertas activadas";
       document.getElementById("btn-activar-notif").classList.add("hidden");
     }
   } catch (err) {
-    console.error(err);
     alert("Error activando alertas: " + err.message);
   }
 });
@@ -248,14 +269,17 @@ function iniciarVistaJuego() {
 
   if (unsubMiJugador) unsubMiJugador();
   if (unsubRetos) unsubRetos();
+  if (unsubVerificaciones) unsubVerificaciones();
 
-  // Escuchar mis datos
+  // 1. Mis datos
   unsubMiJugador = db.collection("jugadores").doc(jugadorId).onSnapshot(doc => {
     if (!doc.exists) {
       alert("Tu usuario ha sido eliminado.");
       return cerrarSesionLocal();
     }
     const data = doc.data();
+    miNombre = data.nombre;
+    miMisionActual = data.misionSecreta;
     document.getElementById("whoami-nombre").textContent = data.nombre;
     document.getElementById("mi-mision").textContent = data.misionSecreta;
     document.getElementById("mis-puntos").textContent = data.puntos ?? 0;
@@ -271,7 +295,7 @@ function iniciarVistaJuego() {
     }
   });
 
-  // Escuchar retos pendientes dirigidos a mí
+  // 2. Retos (putadas) recibidos
   unsubRetos = db.collection("retos_activos")
     .where("para", "==", jugadorId)
     .where("estado", "==", "pendiente")
@@ -290,6 +314,24 @@ function iniciarVistaJuego() {
       card.classList.remove("hidden");
       iniciarCuentaAtras(data.expiraEn);
     });
+
+  // 3. Verificaciones donde me toca ser ÁRBITRO
+  unsubVerificaciones = db.collection("verificaciones")
+    .where("arbitroId", "==", jugadorId)
+    .where("estado", "==", "pendiente")
+    .onSnapshot(snapshot => {
+      const card = document.getElementById("verificacion-card");
+      if (snapshot.empty) {
+        card.classList.add("hidden");
+        verificacionActual = null;
+        return;
+      }
+      const doc = snapshot.docs[0];
+      verificacionActual = { id: doc.id, ...doc.data() };
+      document.getElementById("verif-texto").textContent =
+        `${verificacionActual.jugadorNombre} dice que ha cumplido: "${verificacionActual.mision}". ¿Es verdad?`;
+      card.classList.remove("hidden");
+    });
 }
 
 function iniciarCuentaAtras(expiraMs) {
@@ -304,7 +346,67 @@ function iniciarCuentaAtras(expiraMs) {
   }, 1000);
 }
 
-// === ENVIAR PUTADA (con diagnóstico de errores) ===
+// === PEDIR VERIFICACIÓN DE MI MISIÓN ===
+document.getElementById("btn-mision-cumplida").addEventListener("click", async () => {
+  if (!miMisionActual || miMisionActual.startsWith("Esperando")) {
+    return alert("Aún no tienes una misión asignada.");
+  }
+
+  // Comprobar si ya tengo una verificación pendiente
+  const prev = await db.collection("verificaciones")
+    .where("jugadorId", "==", jugadorId)
+    .where("estado", "==", "pendiente")
+    .get();
+  if (!prev.empty) return alert("Ya estás esperando a que el árbitro verifique esta misión.");
+
+  // Elegir otro jugador al azar como árbitro
+  const snap = await db.collection("jugadores").get();
+  const candidatos = [];
+  snap.forEach(doc => {
+    if (doc.id !== jugadorId) candidatos.push({ id: doc.id, nombre: doc.data().nombre });
+  });
+  if (candidatos.length === 0) return alert("Necesitas al menos otro jugador en la partida.");
+
+  const arbitro = candidatos[Math.floor(Math.random() * candidatos.length)];
+
+  await db.collection("verificaciones").add({
+    jugadorId,
+    jugadorNombre: miNombre,
+    mision: miMisionActual,
+    arbitroId: arbitro.id,
+    estado: "pendiente"
+  });
+
+  enviarPushAToken(arbitro.id, "🕵️ ¡Te toca ser árbitro!", `${miNombre} dice que cumplió su misión. Entra y confirma.`);
+  const msg = document.getElementById("mision-estado-msg");
+  msg.textContent = `⏳ Esperando a que un árbitro confirme si la cumpliste...`;
+  msg.classList.remove("hidden");
+  alert("¡Aviso enviado a un árbitro secreto!");
+});
+
+// === RESPONDER COMO ÁRBITRO ===
+document.getElementById("btn-verif-si").addEventListener("click", async () => {
+  if (!verificacionActual) return;
+  const { id, jugadorId: jId, mision } = verificacionActual;
+
+  await db.collection("verificaciones").doc(id).update({ estado: "aprobada" });
+  const nuevaMision = obtenerNuevaMisionAleatoria(mision);
+  await db.collection("jugadores").doc(jId).update({
+    puntos: firebase.firestore.FieldValue.increment(1),
+    misionSecreta: nuevaMision
+  });
+  enviarPushAToken(jId, "✅ ¡Misión aprobada!", "+1 punto y nueva misión secreta asignada.");
+});
+
+document.getElementById("btn-verif-no").addEventListener("click", async () => {
+  if (!verificacionActual) return;
+  const { id, jugadorId: jId } = verificacionActual;
+
+  await db.collection("verificaciones").doc(id).update({ estado: "rechazada" });
+  enviarPushAToken(jId, "❌ Misión rechazada", "El árbitro dice que no la cumpliste.");
+});
+
+// === ENVIAR PUTADA CON RETRASO DE 35 SEGUNDOS ===
 document.getElementById("btn-enviar-putada").addEventListener("click", async () => {
   const victimaId = document.getElementById("select-victima").value;
   const texto = document.getElementById("select-reto").value;
@@ -314,44 +416,22 @@ document.getElementById("btn-enviar-putada").addEventListener("click", async () 
   const miDoc = await miRef.get();
   if ((miDoc.data().fichasPutada || 0) <= 0) return alert("¡No te quedan fichas de putada!");
 
-  await db.collection("retos_activos").add({
-    de: jugadorId,
-    para: victimaId,
-    texto,
-    expiraEn: Date.now() + 5 * 60 * 1000,
-    estado: "pendiente"
-  });
   await miRef.update({ fichasPutada: firebase.firestore.FieldValue.increment(-1) });
+  alert("🕵️ Putada programada: le llegará en secreto dentro de 35 segundos para que nadie sospeche de ti.");
 
-  if (!PUSH_ENDPOINT_URL) {
-    alert("ERROR: PUSH_ENDPOINT_URL está vacía en este dispositivo.");
-  } else {
-    const victimaDoc = await db.collection("jugadores").doc(victimaId).get();
-    const token = victimaDoc.data()?.fcmToken;
-    if (!token) {
-      alert("Putada guardada, pero la víctima NO tiene fcmToken guardado en Firestore.");
-    } else {
-      try {
-        const resp = await fetch(PUSH_ENDPOINT_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            token,
-            title: "🚨 ¡Alerta Secreta!",
-            body: "Mira tu móvil con disimulo..."
-          })
-        });
-        const data = await resp.json();
-        if (!resp.ok) alert("Error de Render: " + JSON.stringify(data));
-      } catch (e) {
-        alert("Error de red al conectar con Render: " + e.message);
-      }
-    }
-  }
-  alert("¡Putada enviada en secreto!");
+  setTimeout(async () => {
+    await db.collection("retos_activos").add({
+      de: jugadorId,
+      para: victimaId,
+      texto,
+      expiraEn: Date.now() + 5 * 60 * 1000,
+      estado: "pendiente"
+    });
+    enviarPushAToken(victimaId, "🚨 ¡Alerta Secreta!", "Mira tu móvil con disimulo...");
+  }, RETRASO_PUTADA_MS);
 });
 
-// === RESOLVER RETO ===
+// === RESOLVER PUTADA ===
 document.getElementById("btn-reto-cumplido").addEventListener("click", async () => {
   if (!retoActualId) return;
   await db.collection("retos_activos").doc(retoActualId).update({ estado: "cumplido" });
@@ -390,7 +470,6 @@ document.getElementById("btn-admin-repartir").addEventListener("click", async ()
       barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
     }
     const sus6Retos = barajaRetos.splice(0, 6);
-
     await doc.ref.update({
       misionSecreta: barajaMisiones[i % barajaMisiones.length],
       retosDisponibles: sus6Retos

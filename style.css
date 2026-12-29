@@ -225,3 +225,24 @@ button {
   color: #fca5a5;
   border: 1px solid var(--danger);
 }
+
+.ranking-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ranking-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #0f172a;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+}
+
+.ranking-row:first-child {
+  border: 1px solid var(--accent);
+}
