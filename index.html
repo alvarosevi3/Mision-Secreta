@@ -59,6 +59,11 @@
         <button id="btn-activar-notif" class="btn-small">Activar</button>
       </div>
 
+      <!-- A QUIÉN ARBITRAS -->
+      <div id="arbitro-info-card" class="card info-card hidden" style="border: 1px solid #f59e0b;">
+        <span>🕵️ Eres el árbitro de: <strong id="a-quien-arbitro">...</strong></span>
+      </div>
+
       <!-- ALERTA DE ÁRBITRO (Cuando te toca verificar a otro jugador) -->
       <div id="verificacion-card" class="card warning hidden">
         <div class="reto-header">
@@ -68,6 +73,18 @@
         <div class="reto-actions">
           <button id="btn-verif-si" class="btn-success">✅ Sí, lo hizo</button>
           <button id="btn-verif-no" class="btn-danger-outline">❌ Mentira</button>
+        </div>
+      </div>
+
+      <!-- ALERTA PARA VERIFICAR UNA PUTADA QUE TÚ MANDASTE -->
+      <div id="verif-putada-card" class="card warning hidden">
+        <div class="reto-header">
+          <span>💣 CONFIRMA TU PUTADA</span>
+        </div>
+        <p id="verif-putada-texto" class="reto-desc">Cargando...</p>
+        <div class="reto-actions">
+          <button id="btn-putada-si" class="btn-success">✅ Sí, la hizo</button>
+          <button id="btn-putada-no" class="btn-danger-outline">❌ Mentira</button>
         </div>
       </div>
 
