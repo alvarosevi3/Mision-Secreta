@@ -19,7 +19,7 @@
       <button id="btn-admin-toggle" class="icon-btn" title="Panel Admin">⚙️</button>
     </header>
 
-    <!-- AVISO PARA IPHONE (Solo sale si están en Safari sin añadir a inicio) -->
+    <!-- AVISO PARA IPHONE -->
     <div id="ios-banner" class="card warning hidden">
       <h3>📲 Importante (iPhone)</h3>
       <p>Para recibir alertas con la pantalla bloqueada:</p>
@@ -35,7 +35,6 @@
       <h2>¿Quién eres?</h2>
       <p class="subtitle">Toca tu nombre y pon tu clave, o crea un usuario nuevo.</p>
 
-      <!-- Lista de usuarios ya creados -->
       <div id="lista-usuarios-login" class="user-list"></div>
 
       <hr class="divider">
@@ -60,6 +59,18 @@
         <button id="btn-activar-notif" class="btn-small">Activar</button>
       </div>
 
+      <!-- ALERTA DE ÁRBITRO (Cuando te toca verificar a otro jugador) -->
+      <div id="verificacion-card" class="card warning hidden">
+        <div class="reto-header">
+          <span>🕵️ ¡TE TOCA SER ÁRBITRO!</span>
+        </div>
+        <p id="verif-texto" class="reto-desc">Cargando...</p>
+        <div class="reto-actions">
+          <button id="btn-verif-si" class="btn-success">✅ Sí, lo hizo</button>
+          <button id="btn-verif-no" class="btn-danger-outline">❌ Mentira</button>
+        </div>
+      </div>
+
       <!-- ALERTA DE RETO ACTIVO (Cuando te han puteado) -->
       <div id="reto-recibido-card" class="card danger hidden">
         <div class="reto-header">
@@ -73,10 +84,12 @@
         </div>
       </div>
 
-      <!-- TU MISIÓN SECRETA -->
+      <!-- TU MISIÓN SECRETA (Única tarjeta, arriba, con botón) -->
       <div class="card mission-card">
         <div class="card-label">TU MISIÓN SECRETA</div>
         <p id="mi-mision" class="mission-text">Esperando a que empiece la partida...</p>
+        <button id="btn-mision-cumplida" class="btn-success" style="margin-bottom: 12px;">✅ ¡La he cumplido!</button>
+        <p id="mision-estado-msg" class="subtitle hidden" style="margin-bottom: 10px; color: #f59e0b;"></p>
         <div class="stats-row">
           <span>Puntos: <strong id="mis-puntos">0</strong></span>
           <span>Fichas putada: <strong id="mis-fichas">2</strong> 💣</span>
@@ -94,30 +107,6 @@
           <option value="">Elige el reto...</option>
         </select>
         <button id="btn-enviar-putada" class="btn-danger">Enviar Putada</button>
-      </div>
-
-      <!-- ALERTA DE ÁRBITRO (Cuando te toca verificar a otro jugador) -->
-      <div id="verificacion-card" class="card warning hidden">
-        <div class="reto-header">
-          <span>🕵️ ¡TE TOCA SER ÁRBITRO!</span>
-        </div>
-        <p id="verif-texto" class="reto-desc">Cargando...</p>
-        <div class="reto-actions">
-          <button id="btn-verif-si" class="btn-success">✅ Sí, lo hizo</button>
-          <button id="btn-verif-no" class="btn-danger-outline">❌ Mentira</button>
-        </div>
-      </div>
-
-      <!-- TU MISIÓN SECRETA (Actualizada con botón de verificación) -->
-      <div class="card mission-card">
-        <div class="card-label">TU MISIÓN SECRETA</div>
-        <p id="mi-mision" class="mission-text">Esperando a que empiece la partida...</p>
-        <button id="btn-mision-cumplida" class="btn-success" style="margin-bottom: 12px;">✅ ¡La he cumplido!</button>
-        <p id="mision-estado-msg" class="subtitle hidden" style="margin-bottom: 10px; color: #f59e0b;"></p>
-        <div class="stats-row">
-          <span>Puntos: <strong id="mis-puntos">0</strong></span>
-          <span>Fichas putada: <strong id="mis-fichas">2</strong> 💣</span>
-        </div>
       </div>
 
       <!-- CLASIFICACIÓN EN VIVO -->
@@ -142,7 +131,7 @@
     </section>
   </div>
 
-  <!-- Firebase SDKs (Compat v10 para que funcione directo en GitHub Pages) -->
+  <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
