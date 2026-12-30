@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <div class="app-container">
@@ -53,7 +53,7 @@
         <button id="btn-cambiar-usuario" class="btn-small">Salir</button>
       </div>
 
-      <!-- Estado de notificaciones (solo visible si están desactivadas) -->
+      <!-- Estado de notificaciones (se oculta solo al activarlas) -->
       <div id="notif-card" class="card info-card">
         <span id="notif-status">🔔 Alertas desactivadas</span>
         <button id="btn-activar-notif" class="btn-small">Activar</button>
@@ -94,13 +94,6 @@
 
       <!-- ===== CONTENIDO NORMAL (SE OCULTA SI HAY ALERTA) ===== -->
       <div id="normal-game-ui">
-        <!-- Menú sencillo de 3 pestañas grandes -->
-        <nav class="tabs-bar">
-          <button id="tab-mision" class="tab-btn active">🎯 Misión</button>
-          <button id="tab-putear" class="tab-btn">💣 Putear</button>
-          <button id="tab-puntos" class="tab-btn">🏆 Puntos</button>
-        </nav>
-
         <!-- PESTAÑA 1: TU MISIÓN Y A QUIÉN VIGILAS -->
         <div id="panel-mision" class="tab-panel">
           <div class="card mission-card">
@@ -144,6 +137,13 @@
             <div id="ranking-list" class="ranking-list"></div>
           </div>
         </div>
+
+        <!-- Menú fijo abajo de 3 pestañas grandes -->
+        <nav class="tabs-bar">
+          <button id="tab-mision" class="tab-btn active">🎯 Misión</button>
+          <button id="tab-putear" class="tab-btn">💣 Putear</button>
+          <button id="tab-puntos" class="tab-btn">🏆 Puntos</button>
+        </nav>
       </div>
     </section>
 
@@ -166,6 +166,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

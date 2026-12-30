@@ -61,7 +61,7 @@ function obtenerNuevaMisionAleatoria(misionActual = "") {
 function actualizarDesplegableRetos(retosDelJugador) {
   const selectReto = document.getElementById("select-reto");
   const seleccionActual = selectReto.value;
-  selectReto.innerHTML = '<option value="">Elige el reto...</option>';
+  selectReto.innerHTML = '<option value="">Toca para elegir reto...</option>';
   const lista = Array.isArray(retosDelJugador) ? retosDelJugador : [];
   lista.forEach(reto => {
     const opt = document.createElement("option");
@@ -98,6 +98,7 @@ const iosBanner = document.getElementById("ios-banner");
 const viewLogin = document.getElementById("view-login");
 const viewGame = document.getElementById("view-game");
 const viewAdmin = document.getElementById("view-admin");
+
 // === PESTAÑAS Y MODO FOCO TOTAL ===
 const normalGameUI = document.getElementById("normal-game-ui");
 const cardVerif = document.getElementById("verificacion-card");
@@ -109,28 +110,24 @@ function actualizarModoFoco() {
     !cardVerif.classList.contains("hidden") ||
     !cardVerifPutada.classList.contains("hidden") ||
     !cardReto.classList.contains("hidden");
-
-  if (hayAlerta) {
-    normalGameUI.classList.add("hidden");
-  } else {
-    normalGameUI.classList.remove("hidden");
-  }
+  normalGameUI.classList.toggle("hidden", hayAlerta);
 }
 
-// Lógica de pestañas (Misión / Putear / Puntos)
 const tabs = [
   { btn: "tab-mision", panel: "panel-mision" },
   { btn: "tab-putear", panel: "panel-putear" },
   { btn: "tab-puntos", panel: "panel-puntos" }
 ];
 tabs.forEach(t => {
-  document.getElementById(t.btn).addEventListener("click", () => {
+  const b = document.getElementById(t.btn);
+  if (!b) return;
+  b.addEventListener("click", () => {
     tabs.forEach(other => {
-      document.getElementById(other.btn).classList.remove("active");
-      document.getElementById(other.panel).classList.add("hidden");
+      document.getElementById(other.btn)?.classList.remove("active");
+      document.getElementById(other.panel)?.classList.add("hidden");
     });
-    document.getElementById(t.btn).classList.add("active");
-    document.getElementById(t.panel).classList.remove("hidden");
+    b.classList.add("active");
+    document.getElementById(t.panel)?.classList.remove("hidden");
   });
 });
 
@@ -163,7 +160,7 @@ db.collection("jugadores").onSnapshot(snapshot => {
 
   const selectVictima = document.getElementById("select-victima");
   const seleccionActual = selectVictima.value;
-  selectVictima.innerHTML = '<option value="">Elige víctima...</option>';
+  selectVictima.innerHTML = '<option value="">Toca para elegir persona...</option>';
 
   const adminLista = document.getElementById("admin-lista-usuarios");
   adminLista.innerHTML = "";
@@ -303,8 +300,7 @@ document.getElementById("btn-activar-notif").addEventListener("click", async () 
     const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
     if (token && jugadorId) {
       await db.collection("jugadores").doc(jugadorId).update({ fcmToken: token });
-      document.getElementById("notif-status").textContent = "✅ Alertas activadas";
-      document.getElementById("btn-activar-notif").classList.add("hidden");
+      document.getElementById("notif-card").classList.add("hidden");
     }
   } catch (err) {
     alert("Error activando alertas: " + err.message);
@@ -339,7 +335,6 @@ function iniciarVistaJuego() {
     document.getElementById("mis-fichas").textContent = data.fichasPutada ?? 0;
     actualizarDesplegableRetos(data.retosDisponibles);
 
-    // Mostrar a quién arbitro durante toda la partida
     const arbitroCard = document.getElementById("arbitro-info-card");
     if (data.arbitroDeNombre) {
       document.getElementById("a-quien-arbitro").textContent = data.arbitroDeNombre;
@@ -348,12 +343,11 @@ function iniciarVistaJuego() {
       arbitroCard.classList.add("hidden");
     }
 
+    const notifCard = document.getElementById("notif-card");
     if (data.fcmToken) {
-      document.getElementById("notif-status").textContent = "✅ Alertas activadas";
-      document.getElementById("btn-activar-notif").classList.add("hidden");
+      notifCard.classList.add("hidden");
     } else {
-      document.getElementById("notif-status").textContent = "🔔 Alertas desactivadas";
-      document.getElementById("btn-activar-notif").classList.remove("hidden");
+      notifCard.classList.remove("hidden");
     }
   });
 
@@ -362,21 +356,21 @@ function iniciarVistaJuego() {
     .where("para", "==", jugadorId)
     .where("estado", "==", "pendiente")
     .onSnapshot(snapshot => {
-      const card = document.getElementById("reto-recibido-card");
       if (snapshot.empty) {
-        card.classList.add("hidden");
+        cardReto.classList.add("hidden");
         clearInterval(timerInterval);
         retoActualId = null;
-        return;
+      } else {
+        const doc = snapshot.docs[0];
+        const data = doc.data();
+        retoActualId = doc.id;
+        retoActualDe = data.de;
+        retoActualTexto = data.texto;
+        document.getElementById("reto-texto").textContent = data.texto;
+        cardReto.classList.remove("hidden");
+        iniciarCuentaAtras(data.expiraEn);
       }
-      const doc = snapshot.docs[0];
-      const data = doc.data();
-      retoActualId = doc.id;
-      retoActualDe = data.de;
-      retoActualTexto = data.texto;
-      document.getElementById("reto-texto").textContent = data.texto;
-      card.classList.remove("hidden");
-      iniciarCuentaAtras(data.expiraEn);
+      actualizarModoFoco();
     });
 
   // 3. Verificaciones de MISIONES donde yo soy el árbitro fijo
@@ -384,17 +378,17 @@ function iniciarVistaJuego() {
     .where("arbitroId", "==", jugadorId)
     .where("estado", "==", "pendiente")
     .onSnapshot(snapshot => {
-      const card = document.getElementById("verificacion-card");
       if (snapshot.empty) {
-        card.classList.add("hidden");
+        cardVerif.classList.add("hidden");
         verificacionActual = null;
-        return;
+      } else {
+        const doc = snapshot.docs[0];
+        verificacionActual = { id: doc.id, ...doc.data() };
+        document.getElementById("verif-texto").textContent =
+          `${verificacionActual.jugadorNombre} dice que ha cumplido: "${verificacionActual.mision}". ¿Es verdad?`;
+        cardVerif.classList.remove("hidden");
       }
-      const doc = snapshot.docs[0];
-      verificacionActual = { id: doc.id, ...doc.data() };
-      document.getElementById("verif-texto").textContent =
-        `${verificacionActual.jugadorNombre} dice que ha cumplido: "${verificacionActual.mision}". ¿Es verdad?`;
-      card.classList.remove("hidden");
+      actualizarModoFoco();
     });
 
   // 4. Verificaciones de PUTADAS que YO mandé
@@ -402,17 +396,17 @@ function iniciarVistaJuego() {
     .where("de", "==", jugadorId)
     .where("estado", "==", "por_verificar")
     .onSnapshot(snapshot => {
-      const card = document.getElementById("verif-putada-card");
       if (snapshot.empty) {
-        card.classList.add("hidden");
+        cardVerifPutada.classList.add("hidden");
         verifPutadaActual = null;
-        return;
+      } else {
+        const doc = snapshot.docs[0];
+        verifPutadaActual = { id: doc.id, ...doc.data() };
+        document.getElementById("verif-putada-texto").textContent =
+          `${verifPutadaActual.paraNombre || "Tu víctima"} dice que ha cumplido tu putada: "${verifPutadaActual.texto}". ¿La hizo?`;
+        cardVerifPutada.classList.remove("hidden");
       }
-      const doc = snapshot.docs[0];
-      verifPutadaActual = { id: doc.id, ...doc.data() };
-      document.getElementById("verif-putada-texto").textContent =
-        `${verifPutadaActual.paraNombre || "Tu víctima"} dice que ha cumplido tu putada: "${verifPutadaActual.texto}". ¿La hizo?`;
-      card.classList.remove("hidden");
+      actualizarModoFoco();
     });
 }
 
@@ -555,14 +549,13 @@ document.getElementById("btn-admin-cerrar").addEventListener("click", () => {
   else viewLogin.classList.remove("hidden");
 });
 
-// Repartir misiones, 6 putadas únicas Y círculo cerrado de árbitros (sin parejas cruzadas)
+// Repartir misiones, 6 putadas únicas Y círculo cerrado de árbitros
 document.getElementById("btn-admin-repartir").addEventListener("click", async () => {
   const snap = await db.collection("jugadores").get();
   if (snap.size < 3) {
     return alert("Necesitas al menos 3 jugadores para crear la rueda de árbitros sin parejas cruzadas.");
   }
 
-  // Barajar jugadores para formar un círculo cerrado: i arbitra a (i + 1) % n
   const jugadores = snap.docs
     .map(doc => ({ ref: doc.ref, id: doc.id, nombre: doc.data().nombre }))
     .sort(() => Math.random() - 0.5);
@@ -573,8 +566,8 @@ document.getElementById("btn-admin-repartir").addEventListener("click", async ()
   const n = jugadores.length;
   for (let i = 0; i < n; i++) {
     const jugador = jugadores[i];
-    const personaQueArbitra = jugadores[(i + 1) % n]; // A quién arbitra 'jugador'
-    const suArbitro = jugadores[(i - 1 + n) % n];      // Quién arbitra a 'jugador'
+    const personaQueArbitra = jugadores[(i + 1) % n];
+    const suArbitro = jugadores[(i - 1 + n) % n];
 
     if (barajaRetos.length < 6) {
       barajaRetos = [...LISTA_RETOS].sort(() => Math.random() - 0.5);
