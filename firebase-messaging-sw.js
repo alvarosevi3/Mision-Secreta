@@ -18,7 +18,11 @@ messaging.onBackgroundMessage((payload) => {
   const options = {
     body: payload.notification?.body || "Abre la app con disimulo...",
     icon: "./icon-192.png",
-    vibrate: [200, 100, 200]
+    vibrate: [400, 150, 400, 150, 400], // Vibración más larga y notable en Android
+    silent: false,                       // Fuerza sonido y vibración
+    requireInteraction: true,            // Se queda fija hasta que la toquen
+    tag: "mision-secreta",               // Agrupa alertas
+    renotify: true                       // Vuelve a sonar/vibrar aunque ya haya otra
   };
   self.registration.showNotification(title, options);
 });
