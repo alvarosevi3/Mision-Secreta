@@ -98,6 +98,41 @@ const iosBanner = document.getElementById("ios-banner");
 const viewLogin = document.getElementById("view-login");
 const viewGame = document.getElementById("view-game");
 const viewAdmin = document.getElementById("view-admin");
+// === PESTAÑAS Y MODO FOCO TOTAL ===
+const normalGameUI = document.getElementById("normal-game-ui");
+const cardVerif = document.getElementById("verificacion-card");
+const cardVerifPutada = document.getElementById("verif-putada-card");
+const cardReto = document.getElementById("reto-recibido-card");
+
+function actualizarModoFoco() {
+  const hayAlerta =
+    !cardVerif.classList.contains("hidden") ||
+    !cardVerifPutada.classList.contains("hidden") ||
+    !cardReto.classList.contains("hidden");
+
+  if (hayAlerta) {
+    normalGameUI.classList.add("hidden");
+  } else {
+    normalGameUI.classList.remove("hidden");
+  }
+}
+
+// Lógica de pestañas (Misión / Putear / Puntos)
+const tabs = [
+  { btn: "tab-mision", panel: "panel-mision" },
+  { btn: "tab-putear", panel: "panel-putear" },
+  { btn: "tab-puntos", panel: "panel-puntos" }
+];
+tabs.forEach(t => {
+  document.getElementById(t.btn).addEventListener("click", () => {
+    tabs.forEach(other => {
+      document.getElementById(other.btn).classList.remove("active");
+      document.getElementById(other.panel).classList.add("hidden");
+    });
+    document.getElementById(t.btn).classList.add("active");
+    document.getElementById(t.panel).classList.remove("hidden");
+  });
+});
 
 const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 const esStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;

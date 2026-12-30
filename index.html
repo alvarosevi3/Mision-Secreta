@@ -21,130 +21,144 @@
 
     <!-- AVISO PARA IPHONE -->
     <div id="ios-banner" class="card warning hidden">
-      <h3>📲 Importante (iPhone)</h3>
-      <p>Para recibir alertas con la pantalla bloqueada:</p>
+      <h3>📲 Muy importante (iPhone)</h3>
+      <p>Para que te vibre el móvil:</p>
       <ol>
-        <li>Pulsa el botón <strong>Compartir</strong> (abajo en Safari).</li>
-        <li>Elige <strong>"Añadir a pantalla de inicio"</strong>.</li>
-        <li>Ábrela desde el nuevo icono y entra aquí.</li>
+        <li>Pulsa <strong>Compartir</strong> abajo en Safari.</li>
+        <li>Toca <strong>"Añadir a pantalla de inicio"</strong>.</li>
+        <li>Abre el juego desde ese icono nuevo.</li>
       </ol>
     </div>
 
     <!-- PANTALLA 1: REGISTRO / ELEGIR USUARIO -->
     <section id="view-login" class="card">
       <h2>¿Quién eres?</h2>
-      <p class="subtitle">Toca tu nombre y pon tu clave, o crea un usuario nuevo.</p>
+      <p class="subtitle">Toca tu nombre para entrar.</p>
 
       <div id="lista-usuarios-login" class="user-list"></div>
 
       <hr class="divider">
 
-      <p class="subtitle" style="margin-bottom: 8px;">O añade un usuario nuevo:</p>
-      <input type="text" id="input-nombre" placeholder="Tu nombre (ej. Tío Pepe)" maxlength="20">
-      <input type="password" id="input-password" placeholder="Elige una contraseña o PIN" maxlength="20">
+      <p class="subtitle" style="margin-bottom: 10px;">Si eres nuevo, regístrate aquí:</p>
+      <input type="text" id="input-nombre" placeholder="Tu nombre" maxlength="20">
+      <input type="password" id="input-password" placeholder="Elige una clave fácil (ej. 1234)" maxlength="20">
       <button id="btn-entrar" class="btn-primary">Crear y entrar</button>
     </section>
 
     <!-- PANTALLA 2: JUEGO PRINCIPAL -->
     <section id="view-game" class="hidden">
-      <!-- Barra de quién eres -->
+      <!-- Barra superior de usuario -->
       <div class="card whoami-card">
-        <span>👤 Jugando como: <strong id="whoami-nombre">...</strong></span>
-        <button id="btn-cambiar-usuario" class="btn-small">Cambiar</button>
+        <span>👤 <strong id="whoami-nombre">...</strong></span>
+        <button id="btn-cambiar-usuario" class="btn-small">Salir</button>
       </div>
 
-      <!-- Estado de notificaciones -->
+      <!-- Estado de notificaciones (solo visible si están desactivadas) -->
       <div id="notif-card" class="card info-card">
         <span id="notif-status">🔔 Alertas desactivadas</span>
         <button id="btn-activar-notif" class="btn-small">Activar</button>
       </div>
 
-      <!-- A QUIÉN ARBITRAS -->
-      <div id="arbitro-info-card" class="card info-card hidden" style="border: 1px solid #f59e0b;">
-        <span>🕵️ Eres el árbitro de: <strong id="a-quien-arbitro">...</strong></span>
-      </div>
+      <!-- ===== PANTALLAS DE FOCO TOTAL (OCULTAN TODO LO DEMÁS) ===== -->
 
-      <!-- ALERTA DE ÁRBITRO (Cuando te toca verificar a otro jugador) -->
-      <div id="verificacion-card" class="card warning hidden">
-        <div class="reto-header">
-          <span>🕵️ ¡TE TOCA SER ÁRBITRO!</span>
-        </div>
-        <p id="verif-texto" class="reto-desc">Cargando...</p>
-        <div class="reto-actions">
-          <button id="btn-verif-si" class="btn-success">✅ Sí, lo hizo</button>
-          <button id="btn-verif-no" class="btn-danger-outline">❌ Mentira</button>
+      <!-- 1. ALERTA DE ÁRBITRO DE MISIÓN -->
+      <div id="verificacion-card" class="card focus-card warning hidden">
+        <div class="focus-badge">🕵️ TE TOCA DECIDIR</div>
+        <p id="verif-texto" class="focus-text">Cargando...</p>
+        <div class="focus-actions">
+          <button id="btn-verif-si" class="btn-success btn-giant">✅ SÍ, LO HIZO</button>
+          <button id="btn-verif-no" class="btn-danger btn-giant">❌ NO, MENTIRA</button>
         </div>
       </div>
 
-      <!-- ALERTA PARA VERIFICAR UNA PUTADA QUE TÚ MANDASTE -->
-      <div id="verif-putada-card" class="card warning hidden">
-        <div class="reto-header">
-          <span>💣 CONFIRMA TU PUTADA</span>
-        </div>
-        <p id="verif-putada-texto" class="reto-desc">Cargando...</p>
-        <div class="reto-actions">
-          <button id="btn-putada-si" class="btn-success">✅ Sí, la hizo</button>
-          <button id="btn-putada-no" class="btn-danger-outline">❌ Mentira</button>
+      <!-- 2. ALERTA PARA CONFIRMAR TU PUTADA -->
+      <div id="verif-putada-card" class="card focus-card warning hidden">
+        <div class="focus-badge">💣 CONFIRMA TU PUTADA</div>
+        <p id="verif-putada-texto" class="focus-text">Cargando...</p>
+        <div class="focus-actions">
+          <button id="btn-putada-si" class="btn-success btn-giant">✅ SÍ, LA HIZO</button>
+          <button id="btn-putada-no" class="btn-danger btn-giant">❌ NO, MENTIRA</button>
         </div>
       </div>
 
-      <!-- ALERTA DE RETO ACTIVO (Cuando te han puteado) -->
-      <div id="reto-recibido-card" class="card danger hidden">
-        <div class="reto-header">
-          <span>🚨 ¡TE HAN PUTEADO!</span>
-          <span id="reto-timer" class="timer">05:00</span>
-        </div>
-        <p id="reto-texto" class="reto-desc">Cargando reto...</p>
-        <div class="reto-actions">
-          <button id="btn-reto-cumplido" class="btn-success">✅ Cumplido</button>
-          <button id="btn-reto-fallado" class="btn-danger-outline">❌ Me rindo</button>
+      <!-- 3. ALERTA DE PUTADA RECIBIDA -->
+      <div id="reto-recibido-card" class="card focus-card danger hidden">
+        <div class="focus-badge">🚨 ¡TE TOCA HACER ESTO!</div>
+        <div id="reto-timer" class="focus-timer">05:00</div>
+        <p id="reto-texto" class="focus-text">Cargando reto...</p>
+        <div class="focus-actions">
+          <button id="btn-reto-cumplido" class="btn-success btn-giant">✅ YA LO HICE</button>
+          <button id="btn-reto-fallado" class="btn-danger-outline btn-giant">❌ ME RINDO</button>
         </div>
       </div>
 
-      <!-- TU MISIÓN SECRETA (Única tarjeta, arriba, con botón) -->
-      <div class="card mission-card">
-        <div class="card-label">TU MISIÓN SECRETA</div>
-        <p id="mi-mision" class="mission-text">Esperando a que empiece la partida...</p>
-        <button id="btn-mision-cumplida" class="btn-success" style="margin-bottom: 12px;">✅ ¡La he cumplido!</button>
-        <p id="mision-estado-msg" class="subtitle hidden" style="margin-bottom: 10px; color: #f59e0b;"></p>
-        <div class="stats-row">
-          <span>Puntos: <strong id="mis-puntos">0</strong></span>
-          <span>Fichas putada: <strong id="mis-fichas">2</strong> 💣</span>
+      <!-- ===== CONTENIDO NORMAL (SE OCULTA SI HAY ALERTA) ===== -->
+      <div id="normal-game-ui">
+        <!-- Menú sencillo de 3 pestañas grandes -->
+        <nav class="tabs-bar">
+          <button id="tab-mision" class="tab-btn active">🎯 Misión</button>
+          <button id="tab-putear" class="tab-btn">💣 Putear</button>
+          <button id="tab-puntos" class="tab-btn">🏆 Puntos</button>
+        </nav>
+
+        <!-- PESTAÑA 1: TU MISIÓN Y A QUIÉN VIGILAS -->
+        <div id="panel-mision" class="tab-panel">
+          <div class="card mission-card">
+            <div class="card-label">TU MISIÓN SECRETA</div>
+            <p id="mi-mision" class="mission-text">Esperando a que empiece la partida...</p>
+            <button id="btn-mision-cumplida" class="btn-success btn-giant">✅ ¡Ya la hice!</button>
+            <p id="mision-estado-msg" class="subtitle hidden" style="margin-top: 12px; color: #f59e0b; text-align: center;"></p>
+            <div class="stats-row">
+              <span>Puntos: <strong id="mis-puntos">0</strong></span>
+              <span>Putadas: <strong id="mis-fichas">2</strong> 💣</span>
+            </div>
+          </div>
+
+          <div id="arbitro-info-card" class="card arbitro-banner hidden">
+            <span>🕵️ Vigila a: <strong id="a-quien-arbitro">...</strong></span>
+            <p class="subtitle" style="margin-top: 4px; margin-bottom: 0;">Tú decides si cumple su misión.</p>
+          </div>
         </div>
-      </div>
 
-      <!-- MANDAR UNA PUTADA -->
-      <div class="card">
-        <h3>💣 Putear a alguien</h3>
-        <p class="subtitle">Mándale un reto de 5 minutos en secreto.</p>
-        <select id="select-victima">
-          <option value="">Elige víctima...</option>
-        </select>
-        <select id="select-reto">
-          <option value="">Elige el reto...</option>
-        </select>
-        <button id="btn-enviar-putada" class="btn-danger">Enviar Putada</button>
-      </div>
+        <!-- PESTAÑA 2: MANDAR UNA PUTADA -->
+        <div id="panel-putear" class="tab-panel hidden">
+          <div class="card">
+            <h3>💣 Mandar una putada</h3>
+            <p class="subtitle">1. Elige a quién. 2. Elige el reto. 3. Pulsa enviar.</p>
+            <label class="field-label">¿A quién?</label>
+            <select id="select-victima">
+              <option value="">Toca para elegir persona...</option>
+            </select>
+            <label class="field-label">¿Qué reto?</label>
+            <select id="select-reto">
+              <option value="">Toca para elegir reto...</option>
+            </select>
+            <button id="btn-enviar-putada" class="btn-danger btn-giant" style="margin-top: 8px;">🚀 Enviar Putada</button>
+          </div>
+        </div>
 
-      <!-- CLASIFICACIÓN EN VIVO -->
-      <div class="card">
-        <h3>🏆 Clasificación en vivo</h3>
-        <div id="ranking-list" class="ranking-list"></div>
+        <!-- PESTAÑA 3: CLASIFICACIÓN -->
+        <div id="panel-puntos" class="tab-panel hidden">
+          <div class="card">
+            <h3>🏆 ¿Quién va ganando?</h3>
+            <div id="ranking-list" class="ranking-list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- PANTALLA 3: PANEL ADMIN (Oculto con PIN) -->
+    <!-- PANTALLA 3: PANEL ADMIN -->
     <section id="view-admin" class="card hidden">
       <h3>🛠️ Panel de Control</h3>
       <p class="subtitle">Solo para el organizador.</p>
-      <button id="btn-admin-repartir" class="btn-primary">🎲 Repartir Misiones</button>
-      <button id="btn-admin-reset" class="btn-danger-outline" style="margin-top: 10px;">🔄 Reiniciar Puntos y Fichas</button>
+      <button id="btn-admin-repartir" class="btn-primary">🎲 Repartir Misiones y Árbitros</button>
+      <button id="btn-admin-reset" class="btn-danger-outline" style="margin-top: 10px;">🔄 Reiniciar Partida</button>
 
       <hr class="divider">
-      <h4 style="margin-bottom: 8px;">👥 Gestionar usuarios</h4>
+      <h4 style="margin-bottom: 8px;">👥 Jugadores</h4>
       <div id="admin-lista-usuarios" class="admin-user-list"></div>
 
-      <button id="btn-admin-cerrar" class="btn-small" style="margin-top: 15px; width: 100%;">Volver</button>
+      <button id="btn-admin-cerrar" class="btn-small" style="margin-top: 15px; width: 100%; padding: 12px;">Volver</button>
     </section>
   </div>
 
