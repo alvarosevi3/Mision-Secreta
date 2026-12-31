@@ -13,7 +13,6 @@ const PUSH_ENDPOINT_URL = "https://push-server-hlm5.onrender.com/send-push";
 const RETRASO_PUTADA_MS = 35000; // 35 segundos de retraso
 
 // === MISIONES INFINITAS ===
-// === MISIONES INFINITAS ===
 const LISTA_MISIONES = [
   // === LAS TUYAS ===
   "Habla de extraterrestres al menos 3 veces durante la cena sin que sospechen.",
@@ -187,7 +186,7 @@ const LISTA_DUELOS = [
   "⏱️ Calcular 10 segundos exactos con los ojos cerrados",
   "🧠 Palabras encadenadas (3 segundos para responder)",
   "🦩 Mantenerse a la pata coja el máximo tiempo",
-  "✋ Reflejos: una ronda de manos calientes, quien se acobarde, puerde",
+  "✋ Reflejos: una ronda de manos calientes, quien se acobarde, pierde",
   "🤐 El primero que diga 'sí' o 'no' pierde",
   "🌬️ Aguantar la respiración más tiempo",
   "💧 Beber un vaso de agua lo más rápido posible",
@@ -250,6 +249,7 @@ let unsubVerificaciones = null;
 let unsubVerifPutadas = null;
 let unsubDueloArbitrar = null;
 let unsubDueloRecibido = null;
+let unsubMiVerif = null;
 
 // Elementos del DOM
 const iosBanner = document.getElementById("ios-banner");
@@ -463,6 +463,7 @@ function cerrarSesionLocal() {
   if (unsubVerifPutadas) unsubVerifPutadas();
   if (unsubDueloArbitrar) unsubDueloArbitrar();
   if (unsubDueloRecibido) unsubDueloRecibido();
+  if (unsubMiVerif) unsubMiVerif();
   clearInterval(timerInterval);
   viewGame.classList.add("hidden");
   viewAdmin.classList.add("hidden");
@@ -500,6 +501,7 @@ function iniciarVistaJuego() {
   if (unsubVerifPutadas) unsubVerifPutadas();
   if (unsubDueloArbitrar) unsubDueloArbitrar();
   if (unsubDueloRecibido) unsubDueloRecibido();
+  if (unsubMiVerif) unsubMiVerif();
 
   // 1. Mis datos
   unsubMiJugador = db.collection("jugadores").doc(jugadorId).onSnapshot(doc => {
@@ -509,9 +511,6 @@ function iniciarVistaJuego() {
     }
     const data = doc.data();
     miNombre = data.nombre;
-    if (miMisionActual && miMisionActual !== data.misionSecreta) {
-      document.getElementById("mision-estado-msg")?.classList.add("hidden");
-    }
     miMisionActual = data.misionSecreta;
     miArbitroId = data.miArbitroId || null;
 
@@ -643,6 +642,21 @@ function iniciarVistaJuego() {
       }
       actualizarModoFoco();
     });
+
+  // 7. Mostrar/ocultar "Esperando a que tu árbitro confirme..." en tiempo real
+  unsubMiVerif = db.collection("verificaciones")
+    .where("jugadorId", "==", jugadorId)
+    .where("estado", "==", "pendiente")
+    .onSnapshot(snapshot => {
+      const msg = document.getElementById("mision-estado-msg");
+      if (!msg) return;
+      if (snapshot.empty) {
+        msg.classList.add("hidden");
+      } else {
+        msg.textContent = "⏳ Esperando a que tu árbitro confirme si la cumpliste...";
+        msg.classList.remove("hidden");
+      }
+    });
 }
 
 function iniciarCuentaAtras(expiraMs) {
@@ -696,9 +710,6 @@ document.getElementById("btn-mision-cumplida").addEventListener("click", async (
   });
 
   enviarPushAToken(miArbitroId, "🕵️ ¡Te toca arbitrar!", `${miNombre} dice que cumplió su misión. Entra y confirma.`);
-  const msg = document.getElementById("mision-estado-msg");
-  msg.textContent = "⏳ Esperando a que tu árbitro confirme si la cumpliste...";
-  msg.classList.remove("hidden");
   alert("¡Aviso enviado a tu árbitro!");
 });
 
