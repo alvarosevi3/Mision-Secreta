@@ -230,7 +230,7 @@ function cargarDesplegableDuelos() {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const messaging = firebase.messaging();
-fetch("https://push-server-hlm5.onrender.com").catch(() => {});
+fetch("https://push-server-hlm5.onrender.com").catch(() => { });
 cargarDesplegableDuelos();
 
 let jugadorId = null;
@@ -509,6 +509,9 @@ function iniciarVistaJuego() {
     }
     const data = doc.data();
     miNombre = data.nombre;
+    if (miMisionActual && miMisionActual !== data.misionSecreta) {
+      document.getElementById("mision-estado-msg")?.classList.add("hidden");
+    }
     miMisionActual = data.misionSecreta;
     miArbitroId = data.miArbitroId || null;
 
