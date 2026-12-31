@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div class="app-container">
@@ -92,6 +92,23 @@
         </div>
       </div>
 
+      <!-- 4. ALERTA DE DUELO (SI ERES EL RETADOR, DECIDES QUIÉN GANA) -->
+      <div id="duelo-arbitrar-card" class="card focus-card warning hidden">
+        <div class="focus-badge">⚔️ DUELO EN CURSO</div>
+        <p id="duelo-arbitrar-texto" class="focus-text">Cargando duelo...</p>
+        <div class="focus-actions">
+          <button id="btn-duelo-gane-yo" class="btn-success btn-giant">🏆 GANÉ YO (+1)</button>
+          <button id="btn-duelo-gano-rival" class="btn-primary btn-giant">🏆 GANÓ EL RIVAL (+1)</button>
+        </div>
+      </div>
+
+      <!-- 5. ALERTA DE DUELO (SI TE HAN RETADO) -->
+      <div id="duelo-recibido-card" class="card focus-card danger hidden">
+        <div class="focus-badge">⚔️ ¡TE HAN RETADO!</div>
+        <p id="duelo-recibido-texto" class="focus-text">Cargando duelo...</p>
+        <p class="subtitle" style="margin-top: 8px; color: #e2e8f0;">Juega el duelo. Quien te ha retado marcará quién gana.</p>
+      </div>
+
       <!-- ===== CONTENIDO NORMAL (SE OCULTA SI HAY ALERTA) ===== -->
       <div id="normal-game-ui">
         <!-- PESTAÑA 1: TU MISIÓN Y A QUIÉN VIGILAS -->
@@ -104,6 +121,7 @@
             <div class="stats-row">
               <span>Puntos: <strong id="mis-puntos">0</strong></span>
               <span>Putadas: <strong id="mis-fichas">2</strong> 💣</span>
+              <span>Duelo: <strong id="mis-duelos">1</strong> ⚔️</span>
             </div>
           </div>
 
@@ -113,7 +131,7 @@
           </div>
         </div>
 
-        <!-- PESTAÑA 2: MANDAR UNA PUTADA -->
+        <!-- PESTAÑA 2: MANDAR UNA PUTADA Y RETAR A DUELO -->
         <div id="panel-putear" class="tab-panel hidden">
           <div class="card">
             <h3>💣 Mandar una putada</h3>
@@ -127,6 +145,21 @@
               <option value="">Toca para elegir reto...</option>
             </select>
             <button id="btn-enviar-putada" class="btn-danger btn-giant" style="margin-top: 8px;">🚀 Enviar Putada</button>
+          </div>
+
+          <div class="card" style="margin-top: 14px; border: 1.5px solid rgba(245, 158, 11, 0.45);">
+            <h3>⚔️ Retar a un duelo</h3>
+            <p class="subtitle">Solo <strong>1 vez</strong> en toda la cena. Quien gane se lleva +1 punto.</p>
+            <label class="field-label">¿Contra quién?</label>
+            <select id="select-duelo-rival">
+              <option value="">Toca para elegir rival...</option>
+            </select>
+            <label class="field-label">¿A qué minijuego?</label>
+            <select id="select-duelo-juego">
+              <option value="">Toca para elegir minijuego...</option>
+            </select>
+            <button id="btn-enviar-duelo" class="btn-primary btn-giant" style="margin-top: 8px;">⚔️ ¡Lanzar Duelo!</button>
+            <p id="duelo-estado-msg" class="subtitle hidden" style="margin-top: 10px; color: #fca5a5; text-align: center;"></p>
           </div>
         </div>
 
@@ -166,6 +199,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

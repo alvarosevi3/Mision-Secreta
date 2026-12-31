@@ -53,6 +53,25 @@ const LISTA_RETOS = [
   "Haz un pequeño baile sentado en la silla durante 10 segundos."
 ];
 
+// === 15 MINIJUEGOS DE DUELO (todos pueden elegir cualquiera) ===
+const LISTA_DUELOS = [
+  "👀 El último en pestañear (cara a cara sin reírse)",
+  "💪 Pulso clásico sobre la mesa",
+  "👍 Guerra de pulgares",
+  "✊✋✌️ Piedra, papel o tijera al mejor de 3",
+  "😂 El primero que se ría pierde (sin tocarse)",
+  "🪙 Adivinar en qué mano escondo una moneda (al mejor de 3)",
+  "⏱️ Calcular 10 segundos exactos con los ojos cerrados",
+  "🧠 Palabras encadenadas (3 segundos para responder)",
+  "🦩 Mantenerse a la pata coja el máximo tiempo",
+  "✋ Reflejos: manotazo rápido (chocar palmas antes de que retire)",
+  "🤐 El primero que diga 'sí' o 'no' pierde",
+  "🌬️ Aguantar la respiración más tiempo",
+  "💧 Beber un vaso de agua lo más rápido posible",
+  "🔢 Contar de 20 a 0 hacia atrás lo más rápido sin fallar",
+  "🎯 Tirar una servilleta hecha bola a un vaso o plato"
+];
+
 function obtenerNuevaMisionAleatoria(misionActual = "") {
   const disponibles = LISTA_MISIONES.filter(m => m !== misionActual);
   return disponibles[Math.floor(Math.random() * disponibles.length)];
@@ -72,11 +91,24 @@ function actualizarDesplegableRetos(retosDelJugador) {
   selectReto.value = seleccionActual;
 }
 
+function cargarDesplegableDuelos() {
+  const selectDuelo = document.getElementById("select-duelo-juego");
+  if (!selectDuelo) return;
+  selectDuelo.innerHTML = '<option value="">Toca para elegir minijuego...</option>';
+  LISTA_DUELOS.forEach(juego => {
+    const opt = document.createElement("option");
+    opt.value = juego;
+    opt.textContent = juego;
+    selectDuelo.appendChild(opt);
+  });
+}
+
 // === INICIALIZACIÓN ===
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const messaging = firebase.messaging();
 fetch("https://push-server-hlm5.onrender.com").catch(() => {});
+cargarDesplegableDuelos();
 
 let jugadorId = null;
 let miNombre = "";
@@ -87,11 +119,14 @@ let retoActualDe = null;
 let retoActualTexto = "";
 let verificacionActual = null;
 let verifPutadaActual = null;
+let dueloArbitrarActual = null;
 let timerInterval = null;
 let unsubMiJugador = null;
 let unsubRetos = null;
 let unsubVerificaciones = null;
 let unsubVerifPutadas = null;
+let unsubDueloArbitrar = null;
+let unsubDueloRecibido = null;
 
 // Elementos del DOM
 const iosBanner = document.getElementById("ios-banner");
@@ -104,12 +139,16 @@ const normalGameUI = document.getElementById("normal-game-ui");
 const cardVerif = document.getElementById("verificacion-card");
 const cardVerifPutada = document.getElementById("verif-putada-card");
 const cardReto = document.getElementById("reto-recibido-card");
+const cardDueloArbitrar = document.getElementById("duelo-arbitrar-card");
+const cardDueloRecibido = document.getElementById("duelo-recibido-card");
 
 function actualizarModoFoco() {
   const hayAlerta =
     !cardVerif.classList.contains("hidden") ||
     !cardVerifPutada.classList.contains("hidden") ||
-    !cardReto.classList.contains("hidden");
+    !cardReto.classList.contains("hidden") ||
+    !cardDueloArbitrar.classList.contains("hidden") ||
+    !cardDueloRecibido.classList.contains("hidden");
   normalGameUI.classList.toggle("hidden", hayAlerta);
 }
 
@@ -159,8 +198,12 @@ db.collection("jugadores").onSnapshot(snapshot => {
   if (snapshot.empty) listaLogin.innerHTML = '<p class="subtitle">Aún no hay usuarios creados.</p>';
 
   const selectVictima = document.getElementById("select-victima");
+  const selectDueloRival = document.getElementById("select-duelo-rival");
   const seleccionActual = selectVictima.value;
+  const seleccionDueloActual = selectDueloRival ? selectDueloRival.value : "";
+
   selectVictima.innerHTML = '<option value="">Toca para elegir persona...</option>';
+  if (selectDueloRival) selectDueloRival.innerHTML = '<option value="">Toca para elegir rival...</option>';
 
   const adminLista = document.getElementById("admin-lista-usuarios");
   adminLista.innerHTML = "";
@@ -185,12 +228,19 @@ db.collection("jugadores").onSnapshot(snapshot => {
     });
     listaLogin.appendChild(btn);
 
-    // Víctimas
+    // Víctimas y rivales de duelo
     if (id !== jugadorId) {
       const opt = document.createElement("option");
       opt.value = id;
       opt.textContent = data.nombre;
       selectVictima.appendChild(opt);
+
+      if (selectDueloRival) {
+        const optD = document.createElement("option");
+        optD.value = id;
+        optD.textContent = data.nombre;
+        selectDueloRival.appendChild(optD);
+      }
     }
 
     // Panel Admin
@@ -202,19 +252,23 @@ db.collection("jugadores").onSnapshot(snapshot => {
     btnDel.className = "btn-delete-user";
     btnDel.textContent = "🗑️ Borrar";
     btnDel.addEventListener("click", async () => {
-      if (!confirm(`¿Borrar a "${data.nombre}", sus retos y sus verificaciones?`)) return;
+      if (!confirm(`¿Borrar a "${data.nombre}", sus retos, duelos y verificaciones?`)) return;
       await db.collection("jugadores").doc(id).delete();
 
       const retosPara = await db.collection("retos_activos").where("para", "==", id).get();
       const retosDe = await db.collection("retos_activos").where("de", "==", id).get();
       const verifJugador = await db.collection("verificaciones").where("jugadorId", "==", id).get();
       const verifArbitro = await db.collection("verificaciones").where("arbitroId", "==", id).get();
+      const duelosDe = await db.collection("duelos").where("de", "==", id).get();
+      const duelosPara = await db.collection("duelos").where("para", "==", id).get();
 
       const borrados = [];
       retosPara.forEach(r => borrados.push(r.ref.delete()));
       retosDe.forEach(r => borrados.push(r.ref.delete()));
       verifJugador.forEach(v => borrados.push(v.ref.delete()));
       verifArbitro.forEach(v => borrados.push(v.ref.delete()));
+      duelosDe.forEach(d => borrados.push(d.ref.delete()));
+      duelosPara.forEach(d => borrados.push(d.ref.delete()));
       await Promise.all(borrados);
 
       if (jugadorId === id) cerrarSesionLocal();
@@ -225,6 +279,7 @@ db.collection("jugadores").onSnapshot(snapshot => {
   });
 
   selectVictima.value = seleccionActual;
+  if (selectDueloRival) selectDueloRival.value = seleccionDueloActual;
 
   // Ranking ordenado
   ranking.sort((a, b) => b.puntos - a.puntos);
@@ -258,6 +313,7 @@ document.getElementById("btn-entrar").addEventListener("click", async () => {
     password,
     misionSecreta: "Esperando a que el admin reparta misiones...",
     fichasPutada: 2,
+    fichasDuelo: 1,
     puntos: 0,
     fcmToken: "",
     retosDisponibles: [],
@@ -282,6 +338,8 @@ function cerrarSesionLocal() {
   if (unsubRetos) unsubRetos();
   if (unsubVerificaciones) unsubVerificaciones();
   if (unsubVerifPutadas) unsubVerifPutadas();
+  if (unsubDueloArbitrar) unsubDueloArbitrar();
+  if (unsubDueloRecibido) unsubDueloRecibido();
   clearInterval(timerInterval);
   viewGame.classList.add("hidden");
   viewAdmin.classList.add("hidden");
@@ -317,6 +375,8 @@ function iniciarVistaJuego() {
   if (unsubRetos) unsubRetos();
   if (unsubVerificaciones) unsubVerificaciones();
   if (unsubVerifPutadas) unsubVerifPutadas();
+  if (unsubDueloArbitrar) unsubDueloArbitrar();
+  if (unsubDueloRecibido) unsubDueloRecibido();
 
   // 1. Mis datos
   unsubMiJugador = db.collection("jugadores").doc(jugadorId).onSnapshot(doc => {
@@ -329,11 +389,26 @@ function iniciarVistaJuego() {
     miMisionActual = data.misionSecreta;
     miArbitroId = data.miArbitroId || null;
 
+    const fichasDuelo = data.fichasDuelo ?? 1;
     document.getElementById("whoami-nombre").textContent = data.nombre;
     document.getElementById("mi-mision").textContent = data.misionSecreta;
     document.getElementById("mis-puntos").textContent = data.puntos ?? 0;
     document.getElementById("mis-fichas").textContent = data.fichasPutada ?? 0;
+    document.getElementById("mis-duelos").textContent = fichasDuelo;
     actualizarDesplegableRetos(data.retosDisponibles);
+
+    const btnDuelo = document.getElementById("btn-enviar-duelo");
+    const msgDuelo = document.getElementById("duelo-estado-msg");
+    if (fichasDuelo <= 0) {
+      btnDuelo.disabled = true;
+      btnDuelo.style.opacity = "0.45";
+      msgDuelo.textContent = "Ya has gastado tu duelo de esta noche.";
+      msgDuelo.classList.remove("hidden");
+    } else {
+      btnDuelo.disabled = false;
+      btnDuelo.style.opacity = "1";
+      msgDuelo.classList.add("hidden");
+    }
 
     const arbitroCard = document.getElementById("arbitro-info-card");
     if (data.arbitroDeNombre) {
@@ -344,11 +419,8 @@ function iniciarVistaJuego() {
     }
 
     const notifCard = document.getElementById("notif-card");
-    if (data.fcmToken) {
-      notifCard.classList.add("hidden");
-    } else {
-      notifCard.classList.remove("hidden");
-    }
+    if (data.fcmToken) notifCard.classList.add("hidden");
+    else notifCard.classList.remove("hidden");
   });
 
   // 2. Retos (putadas) recibidos pendientes
@@ -408,6 +480,43 @@ function iniciarVistaJuego() {
       }
       actualizarModoFoco();
     });
+
+  // 5. DUELOS donde YO lancé el duelo (arbitro quién ganó)
+  unsubDueloArbitrar = db.collection("duelos")
+    .where("de", "==", jugadorId)
+    .where("estado", "==", "en_curso")
+    .onSnapshot(snapshot => {
+      if (snapshot.empty) {
+        cardDueloArbitrar.classList.add("hidden");
+        dueloArbitrarActual = null;
+      } else {
+        const doc = snapshot.docs[0];
+        dueloArbitrarActual = { id: doc.id, ...doc.data() };
+        document.getElementById("duelo-arbitrar-texto").textContent =
+          `Contra ${dueloArbitrarActual.paraNombre}: "${dueloArbitrarActual.juego}". ¿Quién ganó?`;
+        document.getElementById("btn-duelo-gano-rival").textContent =
+          `🏆 GANÓ ${dueloArbitrarActual.paraNombre.toUpperCase()} (+1)`;
+        cardDueloArbitrar.classList.remove("hidden");
+      }
+      actualizarModoFoco();
+    });
+
+  // 6. DUELOS donde ME han retado
+  unsubDueloRecibido = db.collection("duelos")
+    .where("para", "==", jugadorId)
+    .where("estado", "==", "en_curso")
+    .onSnapshot(snapshot => {
+      if (snapshot.empty) {
+        cardDueloRecibido.classList.add("hidden");
+      } else {
+        const doc = snapshot.docs[0];
+        const data = doc.data();
+        document.getElementById("duelo-recibido-texto").textContent =
+          `${data.deNombre} te ha retado a: "${data.juego}".`;
+        cardDueloRecibido.classList.remove("hidden");
+      }
+      actualizarModoFoco();
+    });
 }
 
 function iniciarCuentaAtras(expiraMs) {
@@ -433,7 +542,7 @@ function iniciarCuentaAtras(expiraMs) {
     }
   };
 
-  actualizar(); // Se ejecuta al instante para no esperar 1 segundo a mostrar el tiempo
+  actualizar();
   timerInterval = setInterval(actualizar, 1000);
 }
 
@@ -515,6 +624,50 @@ document.getElementById("btn-enviar-putada").addEventListener("click", async () 
     });
     enviarPushAToken(victimaId, "🚨 ¡Alerta Secreta!", "Mira tu móvil con disimulo...");
   }, RETRASO_PUTADA_MS);
+});
+
+// === LANZAR DUELO (1 VEZ POR PERSONA EN TODA LA CENA) ===
+document.getElementById("btn-enviar-duelo").addEventListener("click", async () => {
+  const selectRival = document.getElementById("select-duelo-rival");
+  const rivalId = selectRival.value;
+  const rivalNombre = selectRival.options[selectRival.selectedIndex]?.text || "";
+  const juego = document.getElementById("select-duelo-juego").value;
+  if (!rivalId || !juego) return alert("Elige un rival y un minijuego.");
+
+  const miRef = db.collection("jugadores").doc(jugadorId);
+  const miDoc = await miRef.get();
+  if ((miDoc.data().fichasDuelo ?? 1) <= 0) {
+    return alert("Ya has usado tu duelo de esta noche.");
+  }
+
+  await miRef.update({ fichasDuelo: firebase.firestore.FieldValue.increment(-1) });
+  await db.collection("duelos").add({
+    de: jugadorId,
+    deNombre: miNombre,
+    para: rivalId,
+    paraNombre: rivalNombre,
+    juego,
+    estado: "en_curso"
+  });
+
+  enviarPushAToken(rivalId, "⚔️ ¡TE HAN RETADO!", `${miNombre} te reta a: ${juego}`);
+});
+
+// === DECIDIR GANADOR DEL DUELO ===
+document.getElementById("btn-duelo-gane-yo").addEventListener("click", async () => {
+  if (!dueloArbitrarActual) return;
+  const { id, para, juego } = dueloArbitrarActual;
+  await db.collection("duelos").doc(id).update({ estado: "finalizado", ganador: jugadorId });
+  await db.collection("jugadores").doc(jugadorId).update({ puntos: firebase.firestore.FieldValue.increment(1) });
+  enviarPushAToken(para, "⚔️ Duelo terminado", `${miNombre} ganó el duelo (${juego}).`);
+});
+
+document.getElementById("btn-duelo-gano-rival").addEventListener("click", async () => {
+  if (!dueloArbitrarActual) return;
+  const { id, para, paraNombre, juego } = dueloArbitrarActual;
+  await db.collection("duelos").doc(id).update({ estado: "finalizado", ganador: para });
+  await db.collection("jugadores").doc(para).update({ puntos: firebase.firestore.FieldValue.increment(1) });
+  enviarPushAToken(para, "🏆 ¡GANASTE EL DUELO!", `+1 punto por ganar a ${miNombre} en ${juego}.`);
 });
 
 // === RESOLVER PUTADA RECIBIDA (LA VERIFICA QUIEN LA MANDÓ) ===
@@ -600,17 +753,20 @@ document.getElementById("btn-admin-repartir").addEventListener("click", async ()
 });
 
 document.getElementById("btn-admin-reset").addEventListener("click", async () => {
-  if (!confirm("¿Reiniciar fichas, puntos, retos y verificaciones pendientes?")) return;
+  if (!confirm("¿Reiniciar fichas, duelos, puntos, retos y verificaciones pendientes?")) return;
 
   const verifs = await db.collection("verificaciones").where("estado", "==", "pendiente").get();
+  const duelos = await db.collection("duelos").where("estado", "==", "en_curso").get();
   const borrados = [];
   verifs.forEach(v => borrados.push(v.ref.delete()));
+  duelos.forEach(d => borrados.push(d.ref.delete()));
   await Promise.all(borrados);
 
   const snap = await db.collection("jugadores").get();
   for (const doc of snap.docs) {
     await doc.ref.update({
       fichasPutada: 2,
+      fichasDuelo: 1,
       puntos: 0,
       misionSecreta: "Esperando nueva ronda...",
       miArbitroId: "",
