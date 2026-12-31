@@ -413,13 +413,28 @@ function iniciarVistaJuego() {
 function iniciarCuentaAtras(expiraMs) {
   clearInterval(timerInterval);
   const el = document.getElementById("reto-timer");
-  timerInterval = setInterval(() => {
+
+  const actualizar = async () => {
     const restante = Math.max(0, expiraMs - Date.now());
     const min = String(Math.floor(restante / 60000)).padStart(2, "0");
     const seg = String(Math.floor((restante % 60000) / 1000)).padStart(2, "0");
     el.textContent = `${min}:${seg}`;
-    if (restante === 0) clearInterval(timerInterval);
-  }, 1000);
+
+    if (restante === 0) {
+      clearInterval(timerInterval);
+      if (retoActualId) {
+        const idExpirado = retoActualId;
+        retoActualId = null;
+        await db.collection("retos_activos").doc(idExpirado).update({ estado: "expirado" });
+      }
+      cardReto.classList.add("hidden");
+      actualizarModoFoco();
+      alert("⏰ ¡Se acabó el tiempo! La putada ha expirado.");
+    }
+  };
+
+  actualizar(); // Se ejecuta al instante para no esperar 1 segundo a mostrar el tiempo
+  timerInterval = setInterval(actualizar, 1000);
 }
 
 // === PEDIR VERIFICACIÓN DE MI MISIÓN (AL ÁRBITRO FIJO) ===
