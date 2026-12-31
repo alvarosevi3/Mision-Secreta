@@ -290,6 +290,13 @@ button:active {
   margin-top: 10px;
 }
 
+.user-list, .admin-user-list {
+  max-height: 220px;        /* Muestra ~3-4 usuarios a la vez */
+  overflow-y: auto;         /* Permite hacer scroll con el dedo por dentro */
+  padding-right: 4px;       /* Espacio para que la barra de scroll no tape el texto */
+  -webkit-overflow-scrolling: touch; /* Scroll suave en iPhone */
+}
+
 .user-btn {
   background: #0f172a;
   color: var(--text);
